@@ -98,6 +98,14 @@ async function checkMainWindow(app) {
   )
   assert.equal(inlineBlocked, true, 'the production CSP blocks inline scripts')
 
+  // Record the hand-off to the system browser without launching one: a real browser
+  // inherits the app's output pipes and keeps the test waiting after the app has quit.
+  await app.evaluate(({ shell }) => {
+    globalThis.__opened = []
+    shell.openExternal = async (url) => {
+      globalThis.__opened.push(url)
+    }
+  })
   const windowsBefore = app.windows().length
   await page.evaluate(() => window.open('https://example.invalid/', '_blank'))
   await page.evaluate(() => {
@@ -105,6 +113,7 @@ async function checkMainWindow(app) {
   }).catch(() => {})
   await page.waitForTimeout(500)
   assert.equal(app.windows().length, windowsBefore, 'window.open must not create a window')
+  assert.deepEqual(await app.evaluate(() => globalThis.__opened), ['https://example.invalid/'], 'http(s) links go to the system browser, and only those')
   assert.ok(page.url().startsWith(bridge.apiBase), 'navigation away from the app is blocked')
 
   return bridge
