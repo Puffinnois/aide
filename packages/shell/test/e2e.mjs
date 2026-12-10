@@ -2,6 +2,7 @@
 // Uses the real core and interface when they are built, otherwise the fixtures.
 // AIDE_E2E_FAKE_CORE=1 forces the fake core; AIDE_UI_DIR points at another built interface.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -26,11 +27,15 @@ console.log(`core: ${useRealCore ? 'real' : 'fake fixture'}; interface: ${uiDir}
 const dataDir = mkdtempSync(join(tmpdir(), 'aide-e2e-'))
 const PASSPHRASE = 'correct horse battery'
 
-function launch(extraEnv = {}) {
-  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, ...extraEnv }
+async function launch(extraEnv = {}) {
+  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, AIDE_DEBUG: '1', ...extraEnv }
   delete env.AIDE_DEV_SERVER_URL
   if (!('AIDE_PASSPHRASE' in extraEnv)) delete env.AIDE_PASSPHRASE
-  return electron.launch({ args: [shellDir], cwd: shellDir, env, timeout: 60_000 })
+  const app = await electron.launch({ args: [shellDir], cwd: shellDir, env, timeout: 60_000 })
+  app.process().stderr?.on('data', (chunk) => {
+    for (const line of String(chunk).split('\n')) if (line.includes('[aide-shell]')) console.error(line)
+  })
+  return app
 }
 
 /** Returns the main window once it has loaded the app from the core. */
@@ -120,6 +125,9 @@ async function closeApp(app) {
   const stuck = new Promise((_, reject) => {
     timer = setTimeout(() => {
       const open = app.windows().map((w) => w.url())
+      if (process.platform === 'linux') {
+        console.error(execFileSync('ps', ['-eo', 'pid,ppid,stat,etime,args', '--forest']).toString().split('\n').map((l) => l.slice(0, 200)).join('\n'))
+      }
       app.process().kill('SIGKILL')
       reject(new Error(`The app did not exit within 30 s of being asked to quit. Windows still open: ${JSON.stringify(open)}`))
     }, 30_000)

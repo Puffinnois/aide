@@ -34,6 +34,8 @@ let endpoint: CoreEndpoint | null = null
 let tray: AppTray | null = null
 let quitting = false
 
+const debug = process.env.AIDE_DEBUG ? (message: string) => console.error(`[aide-shell] ${message}`) : () => {}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -45,15 +47,22 @@ if (!app.requestSingleInstanceLock()) {
   })
   // During start-up there are moments with no window at all; only the main window closing means quit.
   app.on('window-all-closed', () => {
+    debug(`window-all-closed (main window created: ${mainWindow !== null})`)
     if (mainWindow) app.quit()
   })
+  app.on('will-quit', () => debug('will-quit'))
+  app.on('quit', () => debug('quit'))
   app.on('before-quit', (event) => {
     quitting = true
+    debug(`before-quit (core running: ${core !== null})`)
     if (!core) return
     event.preventDefault()
     const stopping = core
     core = null
-    void stopping.stop().finally(() => app.quit())
+    void stopping.stop().finally(() => {
+      debug('core stopped, quitting')
+      app.quit()
+    })
   })
   app.whenReady().then(start).catch(fail)
 }
