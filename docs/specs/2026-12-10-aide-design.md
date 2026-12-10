@@ -475,6 +475,7 @@ Completed 2026-12-10. What exists, and where it differs from the sections above.
 **Differences from the plan**
 
 - The SQLite library (`better-sqlite3-multiple-ciphers` 13) is a Node-API module with bundled prebuilt binaries, so there is no native rebuild step. Tests and standalone runs of the core still use Electron's Node, to match the app.
+- Dependency install scripts are disabled for the whole repository (`.npmrc`). No dependency needs one, and without this npm compiled the SQLite module from source on Windows.
 - The core's port is random on first launch and then remembered in the data directory. The interface's origin includes the port, and browser storage is per origin; a new port on every launch would have emptied it.
 - The passphrase unlock window was planned with the setup flow in stage 5. It was needed now for machines with no OS keychain.
 - The prototype's remaining state (reminders, dismissed alerts, handled emails, importance rules) is still in browser storage. It moves to the core with the stages that own it.
