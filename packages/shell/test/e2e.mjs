@@ -114,6 +114,29 @@ async function coreIsDown(apiBase) {
   }
 }
 
+/** Quits the app, and fails with what was still open if it does not exit. */
+async function closeApp(app) {
+  let timer
+  const stuck = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const open = app.windows().map((w) => w.url())
+      app.process().kill('SIGKILL')
+      reject(new Error(`The app did not exit within 30 s of being asked to quit. Windows still open: ${JSON.stringify(open)}`))
+    }, 30_000)
+  })
+  try {
+    await Promise.race([app.close(), stuck])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// A hung step must fail the run, not wait for the CI job timeout.
+setTimeout(() => {
+  console.error('\ne2e timed out after 5 minutes')
+  process.exit(1)
+}, 300_000).unref()
+
 async function step(name, fn) {
   process.stdout.write(`- ${name} … `)
   await fn()
@@ -140,7 +163,7 @@ try {
     }
     const bridge = await checkMainWindow(app)
     console.log(`(keychain backend: ${keyPath}; key path: ${keystore()}) `)
-    await app.close()
+    await closeApp(app)
     assert.ok(await coreIsDown(bridge.apiBase), 'quitting stops the core')
     assert.ok(existsSync(join(dataDir, 'window-state.json')), 'window state is saved')
   })
@@ -160,19 +183,19 @@ try {
       await unlock.fill('#passphrase', PASSPHRASE)
       await unlock.click('#submit')
       await checkMainWindow(app)
-      await app.close()
+      await closeApp(app)
     })
 
     await step('AIDE_PASSPHRASE in the environment skips the prompt', async () => {
       const app = await launch({ AIDE_PASSPHRASE: PASSPHRASE })
       await checkMainWindow(app)
-      await app.close()
+      await closeApp(app)
     })
   } else {
     await step('second run: the stored keychain key opens the data without a prompt', async () => {
       const app = await launch()
       await checkMainWindow(app)
-      await app.close()
+      await closeApp(app)
     })
   }
 
