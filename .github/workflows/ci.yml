@@ -75,6 +75,9 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Install a virtual display
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
+      # Electron downloads its binary on first use; do it here, not in the middle of the test.
+      - name: Download Electron
+        run: node node_modules/electron/install.js
       - name: Run end-to-end test
         run: xvfb-run --auto-servernum npm run e2e -w @aide/shell
 
