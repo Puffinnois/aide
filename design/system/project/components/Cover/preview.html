@@ -1,0 +1,57 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@500..700&display=swap">
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; }
+  .accent { fill:var(--accent); }
+  .series { fill:var(--series); }
+  .good { fill:var(--good); }
+  .warning { fill:var(--warning); }
+  .deep { fill:var(--panel-2); stroke:var(--line-strong); stroke-width:1; }
+  .blk { rx:var(--radius-xl); }
+  .sm { rx:var(--radius-md); }
+  .dot { fill:var(--accent-ink); }
+  .dot.out { fill:var(--accent); }
+  .words { position:absolute; left:var(--space-9); bottom:var(--space-9); max-width:440px; }
+  .name { margin:0; font-family:var(--font-display); font-size:120px; line-height:.9; font-weight:600; letter-spacing:-.04em; color:var(--text); }
+  .tag { margin:var(--space-3) 0 0 6px; font-size:14px; line-height:20px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      accent 216×216 (the one brand hue, largest) · panel-2 144×252 slab bleeding off the top · series 96×96 (the data hue) · good 96×36 and warning 36×36 (state colours, kept small)
+  arrangement one accent square with satellites on a shared bottom line space-9 above the edge, space-5 gutters, the slab bleeding off the top edge
+  pattern     a dot grid at a space-9 pitch on the accent square, from "see in ten seconds what needs attention": a calendar-month of days, with the last row running on past the block onto the ground as the days still to come
+  scales      sides are multiples of space-9 (36px); gutters space-5 (18px); dot pitch space-9, dot radius space-1; corners radius-xl, small blocks radius-md
+-->
+<rect class="accent blk" x="0" y="36" width="216" height="216" rx="16"/>
+<rect class="deep blk" x="234" y="-16" width="144" height="268" rx="16"/>
+<rect class="series blk" x="396" y="48" width="96" height="96" rx="16"/>
+<rect class="good sm" x="396" y="162" width="96" height="36" rx="10"/>
+<rect class="warning sm" x="396" y="216" width="36" height="36" rx="10"/>
+<g class="dot">
+<circle cx="36" cy="72" r="4"/><circle cx="72" cy="72" r="4"/><circle cx="108" cy="72" r="4"/><circle cx="144" cy="72" r="4"/><circle cx="180" cy="72" r="4"/><circle cx="36" cy="108" r="4"/><circle cx="72" cy="108" r="4"/><circle cx="108" cy="108" r="4"/><circle cx="144" cy="108" r="4"/><circle cx="180" cy="108" r="4"/><circle cx="36" cy="144" r="4"/><circle cx="72" cy="144" r="4"/><circle cx="108" cy="144" r="4"/><circle cx="144" cy="144" r="4"/><circle cx="180" cy="144" r="4"/><circle cx="36" cy="180" r="4"/><circle cx="72" cy="180" r="4"/><circle cx="108" cy="180" r="4"/><circle cx="144" cy="180" r="4"/><circle cx="180" cy="180" r="4"/><circle cx="36" cy="216" r="4"/><circle cx="72" cy="216" r="4"/><circle cx="108" cy="216" r="4"/><circle cx="144" cy="216" r="4"/><circle cx="180" cy="216" r="4"/>
+</g>
+<g class="dot out">
+<circle cx="270" cy="216" r="4"/><circle cx="306" cy="216" r="4"/><circle cx="342" cy="216" r="4"/>
+</g>
+</svg>
+</div>
+<div class="words">
+<p class="name">Aide</p>
+<p class="tag">A personal secretary that runs on your own computer.</p>
+</div>
+</div>
+</body>
+</html>

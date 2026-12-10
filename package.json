@@ -1,0 +1,29 @@
+{
+  "name": "aide",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @aide/shell",
+    "dev:web": "npm run dev -w @aide/ui",
+    "build": "npm run build -w @aide/shared && npm run build -w @aide/core && npm run build -w @aide/ui && npm run build -w @aide/shell",
+    "typecheck": "npm run build -w @aide/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "oxlint"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^10.0.7",
+    "oxlint": "^1.94.0",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

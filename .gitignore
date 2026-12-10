@@ -1,0 +1,61 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+Thumbs.db
+desktop.ini
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Aide
+*.tsbuildinfo
+.aide-dev/
+release/
+# Local databases, backups and bank statements must never be committed.
+# Anonymised parser fixtures are the exception: keep them in a `fixtures`
+# folder, which the last line re-includes.
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.ofx
+*.qfx
+*.qif
+/Aide/
+/Import/
+/Imported/
+!**/fixtures/**

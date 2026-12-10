@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS, type CoreEvent, type Status } from '@aide/shared'
+import { CoreError, createCoreClient, resolveEndpoint } from './core'
+
+const endpoint = { apiBase: 'http://127.0.0.1:4100/', token: 's3cret' }
+
+const status: Status = {
+  name: 'aide-core',
+  version: '0.1.0',
+  apiVersion: 'v1',
+  schemaVersion: 1,
+  dataMode: 'sample',
+  agent: false,
+  startedAt: '2026-12-10T09:00:00.000Z',
+}
+
+function fakeFetch(status: number, body: unknown) {
+  return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+  )
+}
+
+describe('resolveEndpoint', () => {
+  it('prefers the desktop bridge, then the Vite variables, else none', () => {
+    const bridge = { apiBase: 'http://127.0.0.1:1', token: 'a', platform: 'linux', appVersion: '0.1.0' }
+    const env = { VITE_AIDE_API: 'http://127.0.0.1:2', VITE_AIDE_TOKEN: 'b' }
+    expect(resolveEndpoint(bridge, env)).toEqual({ apiBase: 'http://127.0.0.1:1', token: 'a' })
+    expect(resolveEndpoint(undefined, env)).toEqual({ apiBase: 'http://127.0.0.1:2', token: 'b' })
+    expect(resolveEndpoint(undefined, { VITE_AIDE_API: 'http://127.0.0.1:2' })).toBeNull()
+  })
+})
+
+describe('HTTP calls', () => {
+  it('sends the bearer token and returns a valid status', async () => {
+    const fetch = fakeFetch(200, status)
+    await expect(createCoreClient(endpoint, { fetch }).getStatus()).resolves.toEqual(status)
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('http://127.0.0.1:4100/v1/status')
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer s3cret')
+  })
+
+  it('rejects a response that does not match the schema', async () => {
+    const fetch = fakeFetch(200, { ...status, apiVersion: 'v2' })
+    await expect(createCoreClient(endpoint, { fetch }).getStatus()).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+
+  it('rejects settings outside the contract', async () => {
+    const fetch = fakeFetch(200, { ...DEFAULT_SETTINGS, safetyBufferMinor: 12.5 })
+    await expect(createCoreClient(endpoint, { fetch }).getSettings()).rejects.toBeInstanceOf(CoreError)
+  })
+
+  it('surfaces the core error body', async () => {
+    const fetch = fakeFetch(401, { error: { code: 'unauthorized', message: 'Bad token' } })
+    await expect(createCoreClient(endpoint, { fetch }).getSettings()).rejects.toMatchObject({
+      code: 'unauthorized',
+      message: 'Bad token',
+    })
+  })
+
+  it('patches settings with a JSON body', async () => {
+    const fetch = fakeFetch(200, { ...DEFAULT_SETTINGS, locale: 'fr' })
+    const result = await createCoreClient(endpoint, { fetch }).patchSettings({ locale: 'fr' })
+    expect(result.locale).toBe('fr')
+    const [, init] = fetch.mock.calls[0]
+    expect(init?.method).toBe('PATCH')
+    expect(init?.body).toBe('{"locale":"fr"}')
+  })
+
+  it('reports an unreachable core', async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(createCoreClient(endpoint, { fetch }).getStatus()).rejects.toMatchObject({ code: 'unreachable' })
+  })
+})
+
+class FakeSocket {
+  static all: FakeSocket[] = []
+  onopen: (() => void) | null = null
+  onmessage: ((msg: { data: string }) => void) | null = null
+  onclose: (() => void) | null = null
+  readonly url: string
+  constructor(url: string) {
+    this.url = url
+    FakeSocket.all.push(this)
+  }
+  close() {
+    this.onclose?.()
+  }
+  send(data: unknown) {
+    this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) })
+  }
+}
+
+describe('event subscription', () => {
+  afterEach(() => {
+    FakeSocket.all = []
+    vi.useRealTimers()
+  })
+
+  it('delivers valid events, drops malformed ones, and reconnects with backoff', () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const events: CoreEvent[] = []
+    const states: string[] = []
+    const client = createCoreClient(endpoint, {
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+      minDelay: 100,
+      maxDelay: 300,
+    })
+    const stop = client.subscribe({ onEvent: (e) => events.push(e), onState: (s) => states.push(s) })
+
+    const first = FakeSocket.all[0]
+    expect(first.url).toBe('ws://127.0.0.1:4100/v1/events?token=s3cret')
+    first.onopen?.()
+    first.send({ type: 'hello', status })
+    first.send({ type: 'settings.changed', settings: { ...DEFAULT_SETTINGS, theme: 'purple' } })
+    first.send('not json')
+    expect(events).toEqual([{ type: 'hello', status }])
+
+    // Unexpected drops: 100 ms, then 200 ms, capped at 300 ms.
+    first.onclose?.()
+    vi.advanceTimersByTime(99)
+    expect(FakeSocket.all).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(FakeSocket.all).toHaveLength(2)
+    FakeSocket.all[1].onclose?.()
+    vi.advanceTimersByTime(200)
+    expect(FakeSocket.all).toHaveLength(3)
+    FakeSocket.all[2].onclose?.()
+    vi.advanceTimersByTime(300)
+    expect(FakeSocket.all).toHaveLength(4)
+
+    // A successful open resets the delay.
+    FakeSocket.all[3].onopen?.()
+    FakeSocket.all[3].onclose?.()
+    vi.advanceTimersByTime(100)
+    expect(FakeSocket.all).toHaveLength(5)
+
+    stop()
+    vi.advanceTimersByTime(10_000)
+    expect(FakeSocket.all).toHaveLength(5)
+    expect(states.slice(0, 3)).toEqual(['connecting', 'open', 'closed'])
+  })
+})

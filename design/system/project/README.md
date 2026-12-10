@@ -1,0 +1,58 @@
+Aide is a personal secretary that runs on the user's own computer. It reads their email and bank transactions and shows only what needs them. The interface has one job: let someone see in ten seconds what needs attention, and act on it in one click. Build every screen for that reader.
+
+## Voice
+
+- Write as a competent assistant reporting to the person it works for. State the fact, then the consequence, then the action. "Aegis Insurance has not been paid this month. Usually €46.20 around this date. Nothing has gone out for 4 days."
+- Address the user as "you". Aide does not say "I" in interface text; it only speaks in the first person inside the Ask Aide conversation.
+- Sentence case everywhere, including buttons and headings. No exclamation marks, no emoji.
+- Amounts and dates are exact and formatted for the user's language: `€1,560.18` in English, `1 560,18 €` in French. Dates near today are relative ("Tomorrow", "In 3 days"); others are short ("Dec 10").
+- A button names what happens: "Remind me", "Mark as handled", "Dismiss". Never "OK" or "Submit".
+- Say plainly when something is sample data, not sent, or projected. "Suggested reply (not sent)". "Projected".
+- Every string exists in English and French. French uses "vous".
+
+## Colour
+
+- Dark is the primary theme; light carries the same structure. Use tokens only, never a literal colour.
+- Surfaces stack in this order: `bg` (window), `side` (sidebar), `panel` (cards), `panel-2` (anything nested in a card). Separate them with a `line` border, not with shadow.
+- Text has three steps: `text` for what matters, `text-2` for explanation, `muted` for metadata. Nothing lighter than `muted` carries words.
+- `accent` is the only brand hue and it is spent sparingly: the primary button, the active nav item, a selected row, the focus ring. One primary button per card. Text on an accent fill is `accent-ink`.
+- No gradients anywhere. The brand tile and the Ask button are solid `accent`.
+- State colours are reserved: `critical` for urgent, `warning` for needs-a-look, `good` for done or incoming money. Each appears with a word or an icon (pill label "Urgent", "Check"), never as colour alone, and never as decoration.
+- `series` and `series-soft` belong to charts. Do not use them for controls; do not use `accent` for data.
+
+## Type
+
+- Two families. `display` (Space Grotesk) for the page title and headline amounts only: styles `display`, `figure`, `figure-sm`. `sans` (Inter) for everything else.
+- The app bundles both fonts locally. It never loads a font from the network.
+- Base size is 14.5px (`body`). Card titles use `card-heading`: small and quiet, because the card's content is the headline.
+- Amounts in columns, tables and axis ticks use `font-variant-numeric: tabular-nums`. Headline figures keep proportional figures.
+- Keep running text under about 62 characters per line.
+
+## Layout
+
+- Desktop: a 236px sidebar and a content column capped at 1180px with `space-9` padding. Cards sit in a grid with `space-5` gaps.
+- Each view opens with the summary (a sentence, or stat tiles), then what needs action, then detail. Tables come last.
+- Cards use `radius-xl`, a `line` border and `shadow-card`. Do not nest a card in a card: nested blocks use `panel-2` or `accent-soft` with `radius-lg`.
+- Below 1020px grids collapse to one column. Below 760px the sidebar becomes a bottom bar and the side gutter is `space-4`.
+- Lists are rows separated by `line`, not boxes. A row is: leading mark, text that can shrink, trailing value or time.
+
+## States and motion
+
+- Hover is a `hover` wash. Selected is `accent-soft` with an inset 2px `accent` edge on rows.
+- Focus is a solid 2px `accent` outline, offset 2px, on every interactive element.
+- Handled or completed items stay visible at reduced emphasis; they do not vanish.
+- Motion is short and functional: 150ms for hover and press, about 300ms for the assistant panel and for a view entering. Honour `prefers-reduced-motion` by removing all of it.
+
+## Charts
+
+- One y-axis per chart. Two measures of different scale get two charts.
+- Lines are 2px in `series`; a projection is the same line dashed. Gridlines use `grid`, the baseline and today marker use `axis`, tick labels use `muted`.
+- Label only the points that explain the shape (rent leaving, salary arriving). Labels are `text-2`, never the series colour.
+- Every chart has a hover readout and a legend when it shows more than one thing.
+- A threshold the user set (the safety buffer) is a dotted `warning` line with a text label.
+
+## Iconography
+
+- Icons come from Lucide, drawn at 1.5–2px stroke in `currentColor`, sized 13–18px. Use an icon to speed up recognition of a row or button, always beside a word, except for close, delete and theme toggles, which carry an `aria-label`.
+- The brand mark is a `radius-md` square in `accent` with a capital A in `accent-ink`. There is no other logo yet; set the name "Aide" in `sans` at weight 650.
+- No emoji, no illustrations, no decorative glyphs.

@@ -1,0 +1,27 @@
+{
+  "name": "@aide/core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node scripts/electron-node.mjs --bin vitest run",
+    "serve": "node scripts/electron-node.mjs dist/main.js"
+  },
+  "dependencies": {
+    "@aide/shared": "*",
+    "@hono/node-server": "^2.1.11",
+    "@hono/node-ws": "^1.1.0",
+    "@node-rs/argon2": "^2.0.2",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  }
+}

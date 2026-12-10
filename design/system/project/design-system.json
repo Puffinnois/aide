@@ -1,0 +1,24 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-10T17:31:53Z"
+ },
+ "title": "Aide",
+ "namespace": "Aide",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-10T17:31:53Z",
+  "via": "Claude Code",
+  "note": "First version, built from the stage 0 prototype styles."
+ }
+}

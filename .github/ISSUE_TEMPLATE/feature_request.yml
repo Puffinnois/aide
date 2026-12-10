@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a change or a new capability.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Aide is built in stages against a written [design spec](https://github.com/Puffinnois/aide/blob/main/docs/specs/2026-12-10-aide-design.md). Please check whether the spec already plans what you want (section 17 lists the stages) or rules it out (section 4). Aide will never move money, pay bills or place trades.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: How would you like Aide to handle it?
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Relation to the spec
+      description: Which section or stage does this relate to? Does it conflict with anything in it?
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy and cost
+      description: Would this send data anywhere new, add a network destination, or need more model calls? If so, why is that worth it?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'" />
+    <title>Unlock Aide</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0a0a0b; --panel: #15151a; --line: #2a2a33; --text: #ededf0; --muted: #9a9aa6; --accent: #7f7cf5; --danger: #f2777a; }
+      @media (prefers-color-scheme: light) {
+        :root { color-scheme: light; --bg: #f6f6f3; --panel: #ffffff; --line: #dcdcd6; --text: #1b1b1f; --muted: #66666f; --danger: #c43c3f; }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+      h1 { margin: 0 0 6px; font-size: 18px; font-weight: 650; }
+      p { margin: 0 0 18px; color: var(--muted); }
+      label { display: block; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+      input { display: block; width: 100%; margin-top: 4px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+      input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+      button { width: 100%; margin-top: 6px; padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      #error { min-height: 20px; margin: 10px 0 0; color: var(--danger); }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <form id="form" autocomplete="off">
+      <h1 id="title">Unlock Aide</h1>
+      <p id="intro">Enter your passphrase to open your data.</p>
+      <label>Passphrase <input id="passphrase" type="password" required autofocus /></label>
+      <label id="confirm-row" hidden>Confirm passphrase <input id="confirm" type="password" /></label>
+      <button id="submit" type="submit">Unlock</button>
+      <p id="error" role="alert"></p>
+    </form>
+    <script src="unlock.js"></script>
+  </body>
+</html>
