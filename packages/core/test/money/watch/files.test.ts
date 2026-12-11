@@ -1,10 +1,10 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FileChangedError, hasStatementExtension, isIgnoredName, moveIntoSubfolder, readRegularFile, writeReason } from '../../../src/money/watch/files.js'
 import { looksLikeStatement } from '../../../src/money/watch/detect.js'
-import { tempDir } from '../../helpers.js'
+import { link, tempDir } from '../../helpers.js'
 import { sixMonthsOfx } from '../api/helpers.js'
 import { caCsv, unknownCsv } from '../import/helpers.js'
 import { loadShippedProfiles, repositoryProfilesDir, syncShippedProfiles } from '../../../src/money/profiles/index.js'
@@ -103,7 +103,7 @@ describe('moveIntoSubfolder', () => {
   it('refuses a subfolder that is a symbolic link', async () => {
     const dir = tempDir()
     const elsewhere = tempDir()
-    symlinkSync(elsewhere, join(dir, 'Imported'))
+    link(elsewhere, join(dir, 'Imported'), 'dir')
     writeFileSync(join(dir, 'a.ofx'), 'x')
     await expect(moveIntoSubfolder(dir, 'a.ofx', 'Imported')).rejects.toThrow()
     expect(readdirSync(elsewhere)).toEqual([])
@@ -134,8 +134,11 @@ describe('readRegularFile', () => {
     mkdirSync(join(dir, 'sub'))
     const target = join(dir, 'target.ofx')
     writeFileSync(target, 'x')
-    symlinkSync(target, join(dir, 'link.ofx'))
-    await expect(readRegularFile(join(dir, 'link.ofx'), lstatSync(target), 100)).rejects.toThrow()
+    // A link in place of the listed file, pointing at a file with the same metadata: refused on
+    // every platform (O_NOFOLLOW where there is one; on Windows the lstat after reading).
+    if (link(target, join(dir, 'link.ofx'), 'file')) {
+      await expect(readRegularFile(join(dir, 'link.ofx'), lstatSync(target), 100)).rejects.toThrow()
+    }
   })
 })
 

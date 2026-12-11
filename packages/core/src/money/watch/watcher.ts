@@ -114,6 +114,7 @@ interface Folder {
   timers: NodeJS.Timeout[]
   settleTimer: NodeJS.Timeout | undefined
   debounceTimer: NodeJS.Timeout | undefined
+  retryTimer: NodeJS.Timeout | undefined
   scanning: boolean
   again: boolean
   closed: boolean
@@ -261,6 +262,7 @@ export class FolderWatcher {
       timers: [],
       settleTimer: undefined,
       debounceTimer: undefined,
+      retryTimer: undefined,
       scanning: false,
       again: false,
       closed: false,
@@ -278,6 +280,7 @@ export class FolderWatcher {
       for (const t of f.timers) clearInterval(t)
       clearTimeout(f.settleTimer)
       clearTimeout(f.debounceTimer)
+      clearTimeout(f.retryTimer)
       this.closeHandle(f)
     }
     this.folders = []
@@ -326,8 +329,13 @@ export class FolderWatcher {
     f.scanning = true
     return this.scanOnce(f)
       .catch((e: unknown) => {
+        // Let go of the folder: on Windows a folder deleted while watched stays "delete pending"
+        // (listed, but every open fails with EPERM) until the last handle on it closes, ours
+        // included. The next look then finds it gone and recreates it, or finds it readable again.
+        this.closeHandle(f)
+        if (f.error !== 'unreadable') this.deps.log(`watch: scan failed (${errorCode(e) || 'error'})`)
         this.setState(f, 'error', 'unreadable')
-        this.deps.log(`watch: scan failed (${errorCode(e) || 'error'})`)
+        this.retryLater(f)
       })
       .finally(() => {
         f.scanning = false
@@ -347,6 +355,7 @@ export class FolderWatcher {
       if (errorCode(e) !== 'ENOENT') {
         this.closeHandle(f)
         this.setState(f, 'error', 'unreadable')
+        this.retryLater(f)
         return
       }
       if (f.role === 'extra') {
@@ -428,6 +437,16 @@ export class FolderWatcher {
       }
     }
     if (unstable) this.settleLater(f)
+  }
+
+  /** Looks again soon after a failed scan, without waiting for the full rescan interval. */
+  private retryLater(f: Folder): void {
+    if (f.closed || f.retryTimer !== undefined) return
+    f.retryTimer = setTimeout(() => {
+      f.retryTimer = undefined
+      void this.scan(f)
+    }, Math.min(this.rescanMs, 1000))
+    f.retryTimer.unref()
   }
 
   /** Looks again once the newest noted file could be stable. */

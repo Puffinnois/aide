@@ -39,11 +39,13 @@ export function isStatementByName(name: string): boolean {
 }
 
 /**
- * O_NOFOLLOW where the platform has it. Windows has none: there the protection is that the
- * directory listing and lstat skip links, and that the opened handle's fstat must give the same
- * device, file index (`ino`, which Node fills from the NTFS file id) and size and time as the
- * listed file, so a link or junction swapped in between listing and opening is refused. A swap
- * within that window to a file with identical metadata is the residual gap.
+ * O_NOFOLLOW where the platform has it. Windows has none, and opening a symbolic link there opens
+ * its target, whose own metadata then matches. What protects a read on Windows: the directory
+ * listing and lstat skip links; the opened handle's fstat must match the listed file (device,
+ * file index, size, time); and once the bytes are read, the path is looked at again without
+ * following links (lstat) and must still be that same regular file, so a link in its place is
+ * refused. The residual gap on Windows: a link swapped in after the listing and swapped back
+ * before that last look, pointing at a file with identical metadata.
  */
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0
 
@@ -71,6 +73,10 @@ export async function readRegularFile(path: string, expected: Pick<Stats, 'size'
       if (bytesRead === 0) break
       offset += bytesRead
     }
+    // The path, not followed, must still be the same regular file (see above: the Windows check).
+    const after = await lstat(path)
+    const stillSame = after.isFile() && (after.ino === 0 || st.ino === 0 || after.ino === st.ino) && after.size === st.size && after.mtimeMs === st.mtimeMs
+    if (!stillSame) throw new FileChangedError('changed while read')
     return offset === length ? buffer : buffer.subarray(0, offset)
   } finally {
     await handle.close()

@@ -1,8 +1,8 @@
 // The watched folders, end to end: a running core with short intervals, files written into a
 // temporary folder, and the API to see what happened.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { appendFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import {
   ImportResultSchema,
   ImportRunPageSchema,
@@ -17,7 +17,7 @@ import {
 } from '@aide/shared'
 import { describe, expect, it } from 'vitest'
 import type { CoreOptions } from '../../../src/index.js'
-import { randomKey } from '../../helpers.js'
+import { link, randomKey } from '../../helpers.js'
 import { apiCore, openEvents, sixMonthsOfx, tempDir } from '../api/helpers.js'
 import { unknownCsv } from '../import/helpers.js'
 
@@ -272,7 +272,7 @@ describe('the import folder', { timeout: TEST_MS }, () => {
     await waitFor('the folder', () => existsSync(core.folder))
     const outside = join(tempDir(), 'outside.ofx')
     writeFileSync(outside, sixMonthsOfx())
-    symlinkSync(outside, join(core.folder, 'link.ofx'))
+    if (!link(outside, join(core.folder, 'link.ofx'), 'file')) return
     await sleep(TIMING.settleMs * 3)
     expect(await core.runs()).toEqual([])
     expect(core.listing()).toEqual(['link.ofx'])
@@ -386,7 +386,14 @@ describe('import settings', { timeout: TEST_MS }, () => {
     const core = await watchedCore({ dataDir })
     const file = join(tempDir(), 'a-file')
     writeFileSync(file, 'x')
-    for (const body of [{ folder: dataDir }, { folder: join(dataDir, 'inside') }, { folder: file }, { extraFolder: core.folder }]) {
+    // Other spellings of the data folder: a link to it, a trailing separator, "..", and on Windows
+    // and macOS another case. (The temporary folder itself is an alias on macOS and Windows CI.)
+    const alias = join(tempDir(), 'alias')
+    link(dataDir, alias, 'dir')
+    const spellings = [join(alias, 'inside'), `${dataDir}${sep}`, join(dataDir, 'x', '..', 'inside')]
+    if (process.platform === 'win32' || process.platform === 'darwin') spellings.push(join(dataDir, 'inside').toUpperCase())
+    const bodies = [{ folder: dataDir }, { folder: join(dataDir, 'inside') }, { folder: file }, { extraFolder: core.folder }, ...spellings.map((folder) => ({ folder }))]
+    for (const body of bodies) {
       const res = await core.call('PATCH', ROUTES.importSettings, body)
       const text = await res.text()
       expect(res.status, JSON.stringify(body)).toBe(400)

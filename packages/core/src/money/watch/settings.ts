@@ -3,7 +3,7 @@
 // against the file system when changed.
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, parse, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse, relative, resolve } from 'node:path'
 import type { ImportSettings, ImportSettingsPatch } from '@aide/shared'
 import type { Db } from '../../db/open.js'
 
@@ -58,13 +58,29 @@ export class ImportSettingsStore {
 
 export type FolderCheck = { ok: true; path: string } | { ok: false; message: string }
 
-/** The path with symbolic links resolved where it exists, so two spellings of one folder compare equal. */
-function real(path: string): string {
-  try {
-    return realpathSync.native(path)
-  } catch {
-    return path
+/**
+ * One spelling per folder, so the refusals below cannot be bypassed by an alias: `..` and trailing
+ * separators resolved, then symbolic links, junctions and Windows short names ("RUNNER~1")
+ * resolved by the file system for the longest part of the path that exists (macOS's /var is
+ * /private/var), the rest appended as written. Compared without case on Windows and macOS,
+ * whose file systems ignore it by default.
+ */
+export function canonicalPath(path: string, platform: NodeJS.Platform = process.platform): string {
+  let head = resolve(path)
+  const rest: string[] = []
+  for (;;) {
+    try {
+      head = realpathSync.native(head)
+      break
+    } catch {
+      const parent = dirname(head)
+      if (parent === head) break
+      rest.unshift(basename(head))
+      head = parent
+    }
   }
+  const full = rest.length === 0 ? head : join(head, ...rest)
+  return platform === 'win32' || platform === 'darwin' ? full.toLowerCase() : full
 }
 
 function within(child: string, parent: string): boolean {
@@ -84,14 +100,16 @@ export function checkFolder(
   if (!isAbsolute(raw)) return { ok: false, message: `${field}: must be an absolute path` }
   const path = resolve(raw)
   if (path === parse(path).root) return { ok: false, message: `${field}: cannot be the root of a drive` }
-  const resolved = real(path)
-  if (resolved === real(homedir())) return { ok: false, message: `${field}: cannot be the home folder itself` }
-  const dataDir = real(resolve(context.dataDir))
+  const resolved = canonicalPath(path)
+  // Also a link to a root.
+  if (resolved === parse(resolved).root) return { ok: false, message: `${field}: cannot be the root of a drive` }
+  if (resolved === canonicalPath(homedir())) return { ok: false, message: `${field}: cannot be the home folder itself` }
+  const dataDir = canonicalPath(context.dataDir)
   if (within(resolved, dataDir) || within(dataDir, resolved)) {
     return { ok: false, message: `${field}: cannot be Aide's data folder, or a folder inside or around it` }
   }
   if (context.other !== null) {
-    const other = real(resolve(context.other))
+    const other = canonicalPath(context.other)
     if (resolved === other) return { ok: false, message: `${field}: the import folder and the second folder must differ` }
     if (context.role === 'extra' && within(resolved, other)) return { ok: false, message: `${field}: cannot be inside the import folder` }
     if (context.role === 'import' && within(other, resolved)) return { ok: false, message: `${field}: the second folder cannot be inside it` }
