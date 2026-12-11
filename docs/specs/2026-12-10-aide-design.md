@@ -10,7 +10,7 @@ It is open source and self-hosted. Each person runs their own copy with their ow
 
 ## 2. Principles
 
-1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, and the check for a new version of Aide (§12.1), which can be turned off.
+1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, and the check for a new version of Aide (§12.1).
 2. **Code does the maths, the model does the language.** Money analysis is deterministic and uses no LLM. The model interprets text, judges importance, drafts, and answers questions.
 3. **Frugal by design.** The model runs when something new arrives or when the user asks, never on a loop. Every result is stored and never recomputed. A daily budget is enforced and visible.
 4. **Nothing consequential without approval.** Aide never moves money. Every outward action goes through an approval queue unless the user has raised the autonomy level for that specific capability.
@@ -358,7 +358,7 @@ Requested by the owner on 2026-12-11: an installed copy updates itself, so a new
 
 - **Windows first.** An NSIS installer that installs for the current user without admin rights, with Start menu and desktop shortcuts. Uninstalling removes the program and keeps the data folder: deleting it is the user's call. macOS and Linux packages follow the same approach later.
 - **Updates come from the project's published GitHub releases.** The app checks at launch and every few hours, downloads a newer installer in the background, and checks it against the sha512 in the release's `latest.yml`. The interface shows that an update is ready; nothing installs until the user chooses "Update and restart", never on quit and never on its own. Before the installer runs, the shell stops the core cleanly (the watcher finishes the file in progress, the database closes), because the installer closes the app.
-- **The update check is the only request Aide makes on its own.** A setting turns it off. A failed check (offline, no release, rate limit, bad download) is logged and tried again later; it never interrupts the user.
+- **The update check is the only request Aide makes on its own, and it is always on** (the owner's decision of 2026-12-11): there is no setting to turn it off. It sends nothing about the user beyond what any download from GitHub does. A failed check (offline, no release, rate limit, bad download) is logged and tried again later; it never interrupts the user.
 - **Releases.** A version tag that matches `package.json` runs a workflow that tests, builds and self-tests the packaged app on Windows and leaves a draft release. Installed copies see nothing until the owner publishes it.
 - **No code signing**, the owner's decision of 2026-12-11. Windows SmartScreen warns on the first install (the README says how to go past it), and an update is checked against the release's checksum over HTTPS, not against a publisher.
 
@@ -375,7 +375,7 @@ Requested by the owner on 2026-12-11: an installed copy updates itself, so a new
 | Supply chain | Lockfile, dependency review in CI, few dependencies in core |
 | Lost data | Daily encrypted backups; export of everything to JSON and CSV |
 
-No telemetry and no analytics. The only automatic request is the update check of §12.1, which can be turned off.
+No telemetry and no analytics. The only automatic request is the update check of §12.1, which is always on.
 
 ## 14. Interface
 
@@ -484,6 +484,7 @@ Accepted by the user on 2026-12-10.
 | Stage order | Money before email, as in §17 |
 | Repository | Public on GitHub from stage 0 |
 | Code signing | None: the Windows installer and its updates are unsigned (decided 2026-12-11) |
+| Update check | Always on, no setting to turn it off (decided 2026-12-11) |
 
 ## 19. Stage 0 as built
 
@@ -568,6 +569,6 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks, is in 
 - For stage 2, packaging and updates (§12.1):
   - The packaged app carries the native modules (SQLite, Argon2) unpacked from the archive for Windows x64, and `profiles/` in its resources, whose path the shell passes to the core.
   - CI self-tests the packaged app on Windows: open an encrypted database, run the migrations, load the profiles, import a fixture, report the result.
-  - The update setting and the "update ready" indicator go through the design system first, like any interface change (§14.3).
+  - The "update ready" indicator goes through the design system first, like any interface change (§14.3).
   - At the end of the stage the orchestrator installs the built installer on the Windows machine itself and checks: install without admin rights, first launch, tray, the OS keychain, start at login and the watched folder (the stage 0 items not yet verified), then an update from one test version to the next, then an uninstall that keeps the data folder.
   - Test builds made for the update check have their own app id, executable name, product name and data folder, so they can never replace or read a real install.
