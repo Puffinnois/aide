@@ -348,8 +348,9 @@ describe('the second folder', { timeout: TEST_MS }, () => {
     const core = await watchedCore()
     const downloads = tempDir()
     await core.send('PATCH', ROUTES.importSettings, { extraFolder: downloads }, ImportSettingsSchema)
-    rmSync(downloads, { recursive: true, force: true })
+    // Listen before the folder goes, or the error event can be sent before anyone hears it.
     const events = await openEvents(core.port, core.token)
+    rmSync(downloads, { recursive: true, force: true })
     await waitFor('the error', async () => (await core.status()).folders[1]?.state === 'missing')
     expect(await core.status()).toMatchObject({ state: 'error', folders: [{ state: 'watching' }, { role: 'extra', state: 'missing', error: 'folder-missing' }] })
     await events.until((e: CoreEvent) => e.type === 'watch.changed' && e.watch.state === 'error')

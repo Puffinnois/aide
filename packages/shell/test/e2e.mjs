@@ -278,7 +278,9 @@ try {
       const page = await mainWindow(app)
       await page.waitForSelector('.view', { timeout: 30_000 })
       await page.getByRole('button', { name: 'Money' }).first().click()
-      await page.waitForSelector('.money-head-actions button')
+      // An app with no account shows the first-launch screen, one with accounts the Money header;
+      // the drop works on either.
+      await page.waitForSelector('.empty-money, .money-head-actions button')
 
       const csv = [
         'Date opération;Libellé;Débit;Crédit;Référence',
