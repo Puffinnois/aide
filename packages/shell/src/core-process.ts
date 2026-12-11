@@ -129,8 +129,12 @@ export class CoreProcess extends EventEmitter<CoreEvents> {
     )
   }
 
-  /** Asks the core to shut down, and kills it if it has not exited in time. */
-  async stop(): Promise<void> {
+  /**
+   * Asks the core to shut down, and kills it if it has not exited within `timeoutMs`. The core
+   * stops its watcher first, which lets the file being imported finish, then closes the database
+   * (packages/core/src/main.ts, shutdown).
+   */
+  async stop(timeoutMs = SHUTDOWN_TIMEOUT_MS): Promise<void> {
     this.#stopping = true
     const child = this.#child
     if (!child) return
@@ -138,7 +142,7 @@ export class CoreProcess extends EventEmitter<CoreEvents> {
       const timer = setTimeout(() => {
         child.kill()
         resolve()
-      }, SHUTDOWN_TIMEOUT_MS)
+      }, timeoutMs)
       child.once('exit', () => {
         clearTimeout(timer)
         resolve()

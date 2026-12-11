@@ -15,10 +15,18 @@ import { installSecurity, setAppOrigin } from './security.js'
 import { prepareSelfTest, runSelfTest, selfTestRequest } from './self-test.js'
 import { createTray, type AppTray } from './tray.js'
 import { promptForPassphrase } from './unlock-window.js'
+import type { Updater } from './updater.js'
+import { serveUpdates } from './updates.js'
 
 /** The core's error code for a key or passphrase that does not open the database. */
 const WRONG_KEY = 'WRONG_KEY'
 const LISTEN_FAILED = 'LISTEN_FAILED'
+/**
+ * How long "Update and restart" waits for the core to stop before killing it: longer than a quit
+ * (CoreProcess's default), so a large statement being imported can finish. The interface shows
+ * "Closing the importer and the database, then restarting…" meanwhile.
+ */
+const UPDATE_STOP_TIMEOUT_MS = 30_000
 
 const devServerUrl = process.env.AIDE_DEV_SERVER_URL
 const envPassphrase = process.env.AIDE_PASSPHRASE
@@ -39,6 +47,7 @@ let mainWindow: BrowserWindow | null = null
 let core: CoreProcess | null = null
 let endpoint: CoreEndpoint | null = null
 let tray: AppTray | null = null
+let updater: Updater | null = null
 let quitting = false
 
 const debug = process.env.AIDE_DEBUG ? (message: string) => console.error(`[aide-shell] ${message}`) : () => {}
@@ -68,17 +77,27 @@ if (selfTest && selfTestRoot) {
   app.on('quit', () => debug('quit'))
   app.on('before-quit', (event) => {
     quitting = true
+    updater?.dispose()
     debug(`before-quit (core running: ${core !== null})`)
     if (!core) return
     event.preventDefault()
-    const stopping = core
-    core = null
-    void stopping.stop().finally(() => {
+    void stopCore().finally(() => {
       debug('core stopped, quitting')
       app.quit()
     })
   })
   app.whenReady().then(start).catch(fail)
+}
+
+/**
+ * Stops the core and waits until it has exited: the watcher finishes the file it is importing,
+ * then the database closes. Once it is called the core is no longer this process's, so a quit
+ * that follows does not stop it twice.
+ */
+async function stopCore(timeoutMs?: number): Promise<void> {
+  const stopping = core
+  core = null
+  if (stopping) await stopping.stop(timeoutMs)
 }
 
 function fail(error: unknown, title = 'Aide could not start'): void {
@@ -99,8 +118,10 @@ function coreEnv(dataDir: string, token: string, secret: Record<string, string>)
     AIDE_PORT: String(storedPort(dataDir)),
     AIDE_PROFILES_DIR: paths.profilesDir(),
   })
-  // The default import folder (else the core uses ~/Aide/Import): tests point it at a temporary folder.
-  if (process.env.AIDE_IMPORT_DIR) env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR
+  // The default import folder: ~/<product name>/Import, so ~/Aide/Import for Aide, and a folder of
+  // their own for the update-test builds, which must never import (and move) a real install's
+  // files. Tests point it at a temporary folder.
+  env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR || join(app.getPath('home'), app.getName(), 'Import')
   // What "Also watch Downloads" offers. Set deliberately: the filter above drops AIDE_ variables.
   env.AIDE_DOWNLOADS_DIR = process.env.AIDE_DOWNLOADS_DIR ?? app.getPath('downloads')
   if (devServerUrl) env.AIDE_DEV_ORIGINS = new URL(devServerUrl).origin
@@ -181,10 +202,30 @@ async function start(): Promise<void> {
   )
   serveOpenImportFolder(() => endpoint && { apiBase: `http://127.0.0.1:${endpoint.port}`, token: endpoint.token })
 
+  // At launch, then on a timer; only in an installed Windows app (updates.ts).
+  const updates = serveUpdates({
+    dataDir,
+    window: () => mainWindow,
+    stopCore: async () => {
+      // The installer closes the app: windows close instead of hiding to the tray.
+      quitting = true
+      await stopCore(UPDATE_STOP_TIMEOUT_MS)
+    },
+    onStatus: (status) => tray?.setUpdate(status),
+  })
+  updater = updates
+
   const open = () => {
     if (mainWindow) showWindow(mainWindow)
   }
-  tray = await createTray({ open, quit: () => app.quit(), isAutostartEnabled, setAutostart })
+  tray = await createTray({
+    open,
+    quit: () => app.quit(),
+    isAutostartEnabled,
+    setAutostart,
+    installUpdate: () => void updates.installUpdate(),
+    update: updates.status(),
+  })
 
   endpoint = await unlock(dataDir, token)
   if (!endpoint) {

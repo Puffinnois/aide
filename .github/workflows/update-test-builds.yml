@@ -1,0 +1,111 @@
+name: Update test builds
+
+# Two update-test versions of the Windows app, for checking the in-app update on a real machine
+# without touching an installed Aide (docs/reference/windows-install-check.md, step 9). They have
+# their own app id, install folder, executable, shortcuts, data folder, import folder and updater
+# cache, and read their updates from http://127.0.0.1:8765/ instead of GitHub. The job also builds
+# the real installer from the same commit and fails if a test build shares anything with it.
+#
+# Run by hand (Actions > Update test builds > Run workflow) or by pushing a throwaway branch
+# check/<name>. Never on pull requests: the builds take a while and only the install check uses them.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['check/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  npm_config_fund: false
+  npm_config_audit: false
+  OLDER: 0.1.1
+  NEWER: 0.1.2
+
+jobs:
+  windows:
+    name: Update test builds (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/shell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: npm run build
+        working-directory: .
+
+      # The real installer, from electron-builder.yml as every release builds it, for comparison.
+      # DEBUG makes electron-builder print the makensis command, whose defines are the identity.
+      - name: Package the real installer, for comparison
+        env:
+          DEBUG: electron-builder
+        run: |
+          npm run dist:win -- -c.directories.output=release/real > ../../real.log 2>&1 || { tail -40 ../../real.log; exit 1; }
+          7z l release/real/Aide-Setup-*.exe > ../../real-listing.txt
+          7z e -y -o../../real-7z release/real/Aide-Setup-*.exe app-64.7z -r > /dev/null
+          7z l ../../real-7z/app-64.7z >> ../../real-listing.txt
+
+      # Each test build's config is checked against electron-builder.yml before it is built
+      # (scripts/update-test-build.mjs), then the built installer against the real one.
+      - name: Package and check the update test builds
+        env:
+          DEBUG: electron-builder
+        run: |
+          for v in "$OLDER" "$NEWER"; do
+            node scripts/update-test-build.mjs "$v" > "../../test-$v.log" 2>&1 || { tail -40 "../../test-$v.log"; exit 1; }
+            out="release/update-test/$v"
+            7z l "$out/UpdateTestBuild-Setup-$v.exe" > "../../test-$v-listing.txt"
+            7z e -y -o"../../test-$v-7z" "$out/UpdateTestBuild-Setup-$v.exe" app-64.7z -r > /dev/null
+            7z l "../../test-$v-7z/app-64.7z" >> "../../test-$v-listing.txt"
+            echo "== $v"
+            node scripts/check-installer-identity.mjs \
+              --real-config electron-builder.yml --test-config "release/update-test/electron-builder-$v.json" \
+              --real-log ../../real.log --test-log "../../test-$v.log" \
+              --real-listing ../../real-listing.txt --test-listing "../../test-$v-listing.txt" \
+              --real-asar release/real/win-unpacked/resources/app.asar --test-asar "$out/win-unpacked/resources/app.asar" \
+              --real-feed release/real/win-unpacked/resources/app-update.yml --test-feed "$out/win-unpacked/resources/app-update.yml"
+          done
+
+      # The test build runs: the same packaged self-test as the real installer's, in a temporary
+      # folder. It must not create the test build's data folder either.
+      - name: Run the packaged self-test on the newer test build
+        timeout-minutes: 5
+        run: |
+          "release/update-test/$NEWER/win-unpacked/UpdateTestBuild.exe" --self-test="$RUNNER_TEMP/self-test.json"
+          cat "$RUNNER_TEMP/self-test.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/self-test.json"
+          if [ -e "$(cygpath "$APPDATA")/Aide Update Test" ]; then echo "The self-test created %APPDATA%\\Aide Update Test" >&2; exit 1; fi
+
+      # install: the older installer. feed-newer: what the local feed serves, the newer installer,
+      # its blockmap and latest.yml, whose sha512 the older build checks the download against.
+      - name: Gather the install and the feed
+        run: |
+          new="release/update-test/$NEWER"
+          grep -q "UpdateTestBuild-Setup-$NEWER.exe" "$new/latest.yml"
+          grep -q "sha512:" "$new/latest.yml"
+          mkdir -p ../../update-test/install ../../update-test/feed-newer
+          cp "release/update-test/$OLDER/UpdateTestBuild-Setup-$OLDER.exe" ../../update-test/install/
+          cp "$new/UpdateTestBuild-Setup-$NEWER.exe" "$new/UpdateTestBuild-Setup-$NEWER.exe.blockmap" "$new/latest.yml" ../../update-test/feed-newer/
+          ls -l ../../update-test/*
+          cat ../../update-test/feed-newer/latest.yml
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Aide-UpdateTestBuild
+          path: update-test
+          if-no-files-found: error
+          retention-days: 7

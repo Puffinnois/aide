@@ -22,6 +22,8 @@ import { ImportProvider } from './components/import/ImportProvider'
 import { MoneyModeProvider } from './components/MoneyModeProvider'
 import { useImporter } from './lib/importer'
 import { CoreProblem } from './components/CoreProblem'
+import { UpdateCard } from './components/UpdateCard'
+import { useUpdate } from './lib/update'
 import { Button } from './components/ui/Button'
 import { Toasts } from './components/ui/Toast'
 
@@ -47,6 +49,7 @@ function Shell() {
   const [emailId, setEmailId] = useState<string | null>(null)
   const [assistant, setAssistant] = useState(false)
   const [palette, setPalette] = useState(false)
+  const appUpdate = useUpdate()
 
   const go = useCallback<Go>((next, nextIntent) => {
     setView(next)
@@ -111,6 +114,7 @@ function Shell() {
             </div>
 
             <div className="side-foot">
+              <UpdateCard card={appUpdate.card} onInstall={appUpdate.install} />
               <Button variant="ghost" className="palette-open" onPress={() => setPalette(true)} aria-keyshortcuts="Control+K Meta+K">
                 {t('palette.open')} <kbd>{shortcut}</kbd>
               </Button>
@@ -121,7 +125,10 @@ function Shell() {
             <Button variant="secondary" icon className="palette-fab" onPress={() => setPalette(true)} aria-label={t('palette.open')}>
               <Command size={16} aria-hidden />
             </Button>
-            <div className="problem-slot"><CoreProblem /></div>
+            {/* The sidebar's foot is hidden at narrow widths: the card shows above the view instead. */}
+            <UpdateCard card={appUpdate.card} onInstall={appUpdate.install} className="narrow-only" />
+            {/* While the core stops for the update, its going away is expected, not a problem. */}
+            <div className="problem-slot">{appUpdate.card.kind !== 'installing' && <CoreProblem />}</div>
             <div className="view-slot" key={`${view}-${visit}`}>
               {view === 'today' && (
                 <Today

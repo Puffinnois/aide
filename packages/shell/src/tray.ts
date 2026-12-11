@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { Menu, nativeImage, Tray } from 'electron'
+import type { UpdateStatus } from '@aide/shared'
+import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
 import type { CoreStatus } from './core-process.js'
 import { paths } from './paths.js'
 
@@ -31,10 +32,21 @@ interface TrayActions {
   quit: () => void
   isAutostartEnabled: () => boolean
   setAutostart: (enabled: boolean) => void
+  /** "Update and restart", shown only once an update is downloaded and checked. */
+  installUpdate: () => void
+  update: UpdateStatus
 }
 
 export interface AppTray {
   setStatus(status: CoreStatus): void
+  setUpdate(update: UpdateStatus): void
+}
+
+/** The tray's update item, the same as the sidebar's card: nothing unless an update is ready. */
+export function updateMenuItems(update: UpdateStatus, installUpdate: () => void): MenuItemConstructorOptions[] {
+  if (update.state === 'ready') return [{ label: `Update and restart (Aide ${update.version})`, click: installUpdate }, { type: 'separator' }]
+  if (update.state === 'installing') return [{ label: 'Restarting to update…', enabled: false }, { type: 'separator' }]
+  return []
 }
 
 /** Creates the tray icon, or returns null when this desktop cannot show one. */
@@ -50,6 +62,7 @@ export async function createTray(actions: TrayActions): Promise<AppTray | null> 
   tray.on('click', actions.open)
 
   let status: CoreStatus = 'starting'
+  let update = actions.update
   // Rebuilt on every change: Linux tray menus do not pick up changes made to an existing menu.
   const render = () => {
     tray.setContextMenu(
@@ -57,6 +70,7 @@ export async function createTray(actions: TrayActions): Promise<AppTray | null> 
         { label: 'Open Aide', click: actions.open },
         { label: `Status: ${STATUS_LABEL[status]}`, enabled: false },
         { type: 'separator' },
+        ...updateMenuItems(update, actions.installUpdate),
         {
           label: 'Start at login',
           type: 'checkbox',
@@ -75,6 +89,10 @@ export async function createTray(actions: TrayActions): Promise<AppTray | null> 
   return {
     setStatus(next) {
       status = next
+      render()
+    },
+    setUpdate(next) {
+      update = next
       render()
     },
   }

@@ -16,11 +16,13 @@
     "dev": "node scripts/dev.mjs",
     "e2e": "npm run build && node test/e2e.mjs",
     "dist:dir": "node scripts/electron-builder.mjs --dir --publish never",
-    "dist:win": "node scripts/electron-builder.mjs --win --publish never"
+    "dist:win": "node scripts/electron-builder.mjs --win --publish never",
+    "dist:update-test": "node scripts/update-test-build.mjs"
   },
   "dependencies": {
     "@aide/core": "*",
-    "@aide/shared": "*"
+    "@aide/shared": "*",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@aide/ui": "^0.1.0",

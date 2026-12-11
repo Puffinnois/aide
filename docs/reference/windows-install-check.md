@@ -20,23 +20,42 @@ Ground rules, from the stage 2 plan:
 | Shortcuts, Installed apps | Aide |
 | Data folder (kept on uninstall) | `%APPDATA%\Aide`: `aide.db` (encrypted), `keystore.json` (the key, sealed by Windows through Electron's safeStorage), `port.json`, `window-state.json`, Electron's own files |
 | Default import folder (kept on uninstall) | `%USERPROFILE%\Aide\Import`, with `Imported\` and `Failed\` inside |
-| Updater cache (from task 8 on) | `%LOCALAPPDATA%\aide-updater` |
+| Update log (task 8) | `%APPDATA%\Aide\updater.log`: each check, download and failure, emptied past 256 KiB. Failures are shown nowhere else |
+| Updater cache | `%LOCALAPPDATA%\aide-updater`: the installer copies itself there (electron-builder's default), and downloaded updates wait in `pending\`. The uninstaller does not remove it (see step 10) |
+| Update feed | GitHub releases of `Puffinnois/aide` (`resources\app-update.yml`, written at build time from `electron-builder.yml`) |
 | Login item, when switched on | a value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that starts `Aide.exe --hidden` |
 
-The update check needs two test-identity builds with their own app id, install folder, executable, product name, data folder and updater cache, so they can never replace or read a real install (spec §20, stage 2 plan task 8). Task 8 defines them and the command that builds them; fill in this table from its output before step 9:
+The update check uses two **update-test builds**, 0.1.1 and 0.1.2, made only for it (spec §20, stage 2 plan task 8). They are the same code as Aide under an identity of their own, so they can never replace or read a real install, and their updater reads a feed on this computer, `http://127.0.0.1:8765/`, instead of GitHub. Only `packages/shell/scripts/update-test-build.mjs` makes such a build; `electron-builder.yml`, which every real build and the release workflow use, keeps the GitHub feed.
 
-| What | Test builds |
-|---|---|
-| App id | |
-| Install folder | |
-| Executable | |
-| Uninstaller | |
-| Uninstall key | |
-| Shortcuts, Installed apps | |
-| Data folder | |
-| Updater cache | |
-| Versions (older, newer) | |
-| Where they come from (run, artifact) | |
+The owner's Metis project learned this the hard way: its first test builds changed the app id, the product name and the package name but kept `win.executableName`, from which electron-builder takes the install folder, the executable and the uninstaller, and they installed over the real Metis. Here the executable name changes with the rest and does not contain "Aide" (the real installer takes any chosen folder whose path holds that name as its own), and `packages/shell/scripts/check-installer-identity.mjs` fails the build on any shared value: first the two electron-builder configs, before building, then the built installers (the makensis defines in electron-builder's debug output, 7-Zip's listing of each installer and its `app-64.7z`, the `package.json` in each `app.asar`, which names the data folder, and each `app-update.yml`, which names the feed).
+
+| What | Real Aide | Test builds |
+|---|---|---|
+| App id | `com.yhabie.aide` | `com.yhabie.aide-updatetest` |
+| Install folder ("Only for me") | `%LOCALAPPDATA%\Programs\Aide` | `%LOCALAPPDATA%\Programs\UpdateTestBuild` |
+| Executable | `Aide.exe` | `UpdateTestBuild.exe` |
+| Uninstaller | `Uninstall Aide.exe` | `Uninstall UpdateTestBuild.exe` |
+| Install and uninstall keys (HKCU) | `Software\<GUID from com.yhabie.aide>` and `...\Uninstall\<same GUID>` | `Software\<GUID from com.yhabie.aide-updatetest>` and `...\Uninstall\<same GUID>`; the job's log prints both GUIDs (`APP_GUID`) |
+| Installer file | `Aide-Setup-<version>.exe` | `UpdateTestBuild-Setup-<version>.exe` |
+| Shortcuts, Installed apps | Aide | Aide Update Test |
+| Data folder | `%APPDATA%\Aide` | `%APPDATA%\Aide Update Test` |
+| Default import folder | `%USERPROFILE%\Aide\Import` | `%USERPROFILE%\Aide Update Test\Import` |
+| Updater cache | `%LOCALAPPDATA%\aide-updater` | `%LOCALAPPDATA%\aide-update-test-updater` |
+| Update feed | GitHub releases of `Puffinnois/aide` | `http://127.0.0.1:8765/` (electron-updater's generic provider) |
+| Versions (older, newer) | | 0.1.1, 0.1.2 |
+| Where they come from (run, artifact) | | The **Update test builds** workflow (`.github/workflows/update-test-builds.yml`), artifact **Aide-UpdateTestBuild**, kept 7 days. Fill in the run id when it is run |
+
+The table is what the configs and scripts produce; the job's log shows the same values read from the built installers. Shared on purpose, touching no file or key: the tray and window icon, the "Also watch Downloads" folder when the user switches it on in the test build (files there are read, never moved), and the login item's command line (`--hidden`; the `Run` value is named after the app, so it is separate too).
+
+**Building them.** Run the workflow by hand (Actions > Update test builds > Run workflow) or push a throwaway branch `check/<name>`. It builds the real installer and both test builds from the same commit, checks each test build against the real one, runs the packaged self-test on the newer one, and uploads the artifact with two folders: `install` (`UpdateTestBuild-Setup-0.1.1.exe`) and `feed-newer` (`UpdateTestBuild-Setup-0.1.2.exe`, its blockmap and `latest.yml`). With `gh`:
+
+```bash
+gh run download <run id> -R Puffinnois/aide -n Aide-UpdateTestBuild -D C:\aide-test
+```
+
+On a Windows development machine the same builds come from `npm run dist:update-test -- 0.1.1` (from the repository root; it builds first), into `packages/shell/release/update-test/0.1.1`. `-- 0.1.1 --dir` builds only the unpacked app, on any platform. Then check one against the real installer with `node packages/shell/scripts/check-installer-identity.mjs --real-config packages/shell/electron-builder.yml --test-config packages/shell/release/update-test/electron-builder-0.1.1.json` (the workflow shows the full set of arguments).
+
+**What the updater checks.** electron-updater downloads the installer named in `latest.yml` and compares its sha512 with the one there; a mismatch is a failed download (logged, retried later, never installed). The installer is not code-signed, so there is no publisher to check: electron-updater checks a publisher only when `app-update.yml` names one (`publisherName`), and electron-builder writes one only for a signed build. Nothing turns the check off (`win.verifyUpdateCodeSignature` is left at its default), so a future signed build would be checked against its publisher without a change here.
 
 ## Getting the installer
 
@@ -59,8 +78,18 @@ To see SmartScreen as a user does, download the installer from the release page 
 6. **Start at login.** Tick **Start at login** in the tray menu. The `Run` value above appears. Sign out and in: Aide starts in the tray without opening its window. Untick it: the value is gone.
 7. **Watched folder.** `%USERPROFILE%\Aide\Import` exists after the first launch. Copy an invented statement into it (for example `packages/shell/self-test/statement.csv` from the repository, all names and amounts made up). Within a few seconds the file moves to `Import\Imported\`, and Money shows one account with its five transactions. Settings shows the import folder and opens it with "Open the folder". Delete the invented account afterwards (Accounts, Delete), since this is the owner's real install.
 8. **Restart keeps the data.** Quit from the tray and open Aide from the Start menu: the same account and transactions, no passphrase window.
-9. **Update between two test-identity versions** (after task 8; with the test builds in the table above, never the real Aide). Install the older test build: it goes to its own folder, with its own shortcuts and data folder, and the real Aide is unchanged. Open it. Within a minute the update indicator says an update is ready. Quit without choosing "Update and restart" and open it again: still the older version (nothing installs on quit). Choose **Update and restart**: the app closes, the installer runs, and the app reopens at the newer version with its data. With the feed stopped (or offline), open it again: no error is shown.
-10. **Uninstall.** Uninstall the test builds, then Aide, from Installed apps. Afterwards: the install folders, the shortcuts, the uninstall keys and the updater caches are gone; `%APPDATA%\Aide`, the test builds' data folder and `%USERPROFILE%\Aide\Import` are still there. Reinstalling Aide and opening it shows the data from before. Delete the test builds' data folder and `C:\aide-test` by hand.
+9. **Update between the two update-test builds** (never the real Aide). Python is needed for the local feed (`python -m http.server`).
+   1. Get the artifact into `C:\aide-test`. Check that `install` holds `UpdateTestBuild-Setup-0.1.1.exe` and `feed-newer` holds `UpdateTestBuild-Setup-0.1.2.exe`, its `.blockmap` and `latest.yml`. Any `Aide-Setup-*.exe` in there is the real installer: stop.
+   2. Run `install\UpdateTestBuild-Setup-0.1.1.exe`. "Only for me", no admin prompt. The folder page ends in `\Programs\UpdateTestBuild`; if it ends in `\Programs\Aide`, cancel. Untick **Run Aide Update Test** on the last page.
+   3. Installed apps lists **Aide Update Test** 0.1.1, and **Aide** (if installed) still at its own version. Shortcuts **Aide Update Test** on the desktop and in the Start menu.
+   4. In a terminal: `cd C:\aide-test\feed-newer`, then `python -m http.server 8765 --bind 127.0.0.1`. Leave it running.
+   5. Open **Aide Update Test**. It starts like a first launch, into `%APPDATA%\Aide Update Test` (with `%USERPROFILE%\Aide Update Test\Import`), never `%APPDATA%\Aide`. Within a minute the terminal logs `GET /latest.yml`, then the 0.1.2 blockmap, a 404 for `UpdateTestBuild-Setup-0.1.1.exe.blockmap` (expected: with no old blockmap the updater downloads the whole installer), and `GET /UpdateTestBuild-Setup-0.1.2.exe`. Nothing shows while it downloads. Then the sidebar's foot shows the card "Aide 0.1.2 is ready", "Downloaded and checked. Installs when you restart; your data stays.", **Update and restart** and **What's new**. The tray menu has **Update and restart (Aide 0.1.2)**. `%APPDATA%\Aide Update Test\updater.log` records the check and the download.
+   6. **What's new** opens the browser on the GitHub release page of v0.1.2 (which does not exist for a test build: a 404 page is expected).
+   7. Quit from the tray (not Update and restart), and open it again: Installed apps still says 0.1.1 (nothing installs on quit), and the card comes back.
+   8. Click **Update and restart**. The card becomes "Closing the importer and the database, then restarting…", the window closes, and the app opens again by itself, without the installer's pages. Installed apps says 0.1.2; no card shows. The data folder is the same.
+   9. Stop the server (Ctrl+C) and reopen the app: no card and no error. `updater.log` records the failed check and the next try ("next try in 30 min").
+   10. Optional: with the server running and an invented statement being imported from the test build's import folder, click **Update and restart**: the file ends in `Imported\`, not half imported.
+10. **Uninstall.** Uninstall the test builds, then Aide, from Installed apps. Afterwards: the install folders, the shortcuts and the uninstall keys are gone; `%APPDATA%\Aide`, `%APPDATA%\Aide Update Test`, `%USERPROFILE%\Aide\Import` and `%USERPROFILE%\Aide Update Test` are still there. The updater caches `%LOCALAPPDATA%\aide-updater` and `%LOCALAPPDATA%\aide-update-test-updater` are also still there: electron-builder's uninstaller does not remove them (Metis removes its own with a custom uninstaller step; not done in Aide yet). Reinstalling Aide and opening it shows the data from before. Delete the test builds' data and import folders, their updater cache and `C:\aide-test` by hand.
 
 ## Results
 

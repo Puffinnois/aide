@@ -222,4 +222,16 @@ export interface AideBridge extends AideBridgeInfo {
    * not be opened (the core does not answer, or the folder is gone).
    */
   openImportFolder?: () => Promise<boolean>
+  /**
+   * The update state, unvalidated: parse it with UpdateStatusSchema. Only a downloaded and
+   * checked update, or one being installed, is ever reported (spec §12.1).
+   */
+  updateStatus?: () => Promise<unknown>
+  /** Calls the listener with each new update state (unvalidated, as above); returns the unsubscribe. */
+  onUpdateStatus?: (listener: (status: unknown) => void) => () => void
+  /**
+   * "Update and restart": the shell stops the core, then runs the downloaded installer. False when
+   * no update is ready. Takes no argument: the page cannot choose what is installed.
+   */
+  installUpdate?: () => Promise<boolean>
 }

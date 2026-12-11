@@ -844,6 +844,15 @@ export const en = {
     },
   },
 
+  update: {
+    ready: 'Aide {{version}} is ready',
+    detail: 'Downloaded and checked. Installs when you restart; your data stays.',
+    restart: 'Update and restart',
+    notes: 'What’s new',
+    notesLabel: 'What’s new in Aide {{version}}, on the release page',
+    closing: 'Closing the importer and the database, then restarting…',
+  },
+
   ui: {
     undo: 'Undo',
     close: 'Close',

@@ -844,6 +844,15 @@ export const fr: Messages = {
     },
   },
 
+  update: {
+    ready: 'Aide {{version}} est prêt',
+    detail: 'Téléchargé et vérifié. S’installe au redémarrage\u00a0; vos données sont conservées.',
+    restart: 'Mettre à jour et redémarrer',
+    notes: 'Nouveautés',
+    notesLabel: 'Nouveautés d’Aide {{version}}, sur la page de la version',
+    closing: 'Fermeture de l’import et de la base de données, puis redémarrage…',
+  },
+
   ui: {
     undo: 'Annuler',
     close: 'Fermer',
