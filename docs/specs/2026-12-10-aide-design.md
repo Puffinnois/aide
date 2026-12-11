@@ -391,6 +391,21 @@ No telemetry, no analytics, no update pings beyond an optional version check.
 - English and French from the start; all text goes through a translation layer.
 - Keyboard reachable throughout; reduced-motion respected.
 
+### 14.3 Standards for every interface change
+
+These apply to each new screen, feature and revision, in every stage.
+
+- **Current libraries.** Each stage starts by checking the interface stack (Electron, React, Vite and the interface libraries) against the latest stable releases and upgrading. Dependabot proposes updates weekly in between.
+- **Design system first.** A new pattern is added to the design system with Claude Design, then built. Code uses tokens only: no literal colours, sizes or radii.
+- **Accessible primitives.** Dialogs, menus, popovers, comboboxes and tooltips are built on a maintained headless component library chosen in stage 2, not written by hand.
+- **Keyboard first.** Everything is reachable without a mouse. Ctrl/Cmd K opens a command palette that can navigate and act, not only chat.
+- **Fast and forgiving.** Changes apply immediately and offer undo, in place of confirmation dialogs. Loading shows the shape of what is coming, not a spinner. An empty screen explains what will appear and how to get the first item in.
+- **Native feel.** The window follows the OS: system theme and accent where available, platform window controls, native notifications and menus.
+- **Motion with a purpose.** Transitions explain where something came from or went, last 300 ms at most, and disappear under reduced-motion settings.
+- **Every width, theme and language.** Components adapt to their container. Each interface task is checked in dark and light, English and French, desktop and narrow widths.
+- **Legible.** Text meets WCAG AA contrast in both themes; state is never shown by colour alone.
+- **Review gate.** An interface task is done when screenshots of the running app have been compared with the design system and the differences fixed.
+
 ## 15. Connector plugins
 
 ```ts
