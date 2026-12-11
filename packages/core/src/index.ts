@@ -12,6 +12,8 @@ import { CoreError } from './errors.js'
 import { DB_FILE, resolveDbKey, type KeySource } from './keys.js'
 import { loadShippedProfiles, repositoryProfilesDir, syncShippedProfiles } from './money/profiles/loader.js'
 import { MoneyService } from './money/service.js'
+import type { FetchLike } from './money/rates/ecb.js'
+import { RatesService } from './money/rates/service.js'
 import { BankProfileStore } from './money/stores/bank-profiles.js'
 import { WatchController } from './money/watch/controller.js'
 import type { WatcherTiming } from './money/watch/watcher.js'
@@ -23,6 +25,7 @@ import { CORE_VERSION } from './version.js'
 export { type Clock } from './clock.js'
 export { CoreError, type CoreErrorCode } from './errors.js'
 export { type WatcherTiming } from './money/watch/watcher.js'
+export { type FetchLike } from './money/rates/ecb.js'
 
 export interface CoreOptions {
   dataDir: string
@@ -40,6 +43,17 @@ export interface CoreOptions {
   devOrigins?: string[]
   /** The import folder while the user has not chosen one. Default `~/Aide/Import`, created on first use. */
   importFolder?: string
+  /**
+   * The user's Downloads folder, offered as the second import folder. Default `~/Downloads`; the
+   * shell knows the real one (Electron's app.getPath('downloads')). Null offers none.
+   */
+  downloadsFolder?: string | null
+  /**
+   * How to fetch the daily exchange rates (spec §7.8), the core's only network request. Null or
+   * absent: never fetch, and combined totals leave other currencies out. The process entry
+   * passes the global fetch; tests pass a fake.
+   */
+  fetch?: FetchLike | null
   /**
    * The shipped bank profiles (profiles/<country>/<bank>.json). Default: the repository's folder,
    * for development; a packaged app passes its resource folder. Null loads none.
@@ -88,11 +102,22 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     const startedAt = clock.now()
     const events = createBroadcaster()
     const settings = new SettingsStore(db)
+    const rates = new RatesService({
+      db,
+      fetch: options.fetch ?? null,
+      clock,
+      displayCurrency: () => settings.get().displayCurrency,
+      log,
+      onChanged: (stored) => events.broadcast({ type: 'rates.changed', source: stored.source, date: stored.date }),
+    })
+    stops.push(() => rates.stop())
     const money: MoneyService = new MoneyService(db, {
       clock,
       settings: () => settings.get(),
       emit: (event) => events.broadcast(event),
       onAccountsChanged: () => announceDataMode(),
+      rates: () => rates.current(),
+      onCurrenciesChanged: () => void rates.refreshIfDue(),
       log,
     })
     const status = (): Status => ({
@@ -120,6 +145,7 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
       clock,
       dataDir: resolve(options.dataDir),
       defaultFolder: resolve(options.importFolder ?? join(homedir(), 'Aide', 'Import')),
+      downloadsFolder: options.downloadsFolder === null ? null : resolve(options.downloadsFolder ?? join(homedir(), 'Downloads')),
       allowed: options.watch !== false,
       ...(options.watch !== undefined && options.watch !== false && { timing: options.watch }),
       emit: (event) => events.broadcast(event),
@@ -128,8 +154,11 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     stops.push(() => watch.stop())
 
     // ...and again whenever the local date changes. Unref'd: it never keeps the process alive.
+    // The same tick is when exchange rates are fetched once due (a new day, or an hour after a
+    // failure): the check is a small read, and nothing is fetched unless a currency needs it.
     let today = clock.today()
     const dayTimer = setInterval(() => {
+      void rates.refreshIfDue()
       const now = clock.today()
       if (now === today) return
       today = now
@@ -158,6 +187,7 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     injectWebSocket(server)
     port = await listen(server, options.port ?? 0)
     watch.start()
+    void rates.refreshIfDue()
 
     let closing: Promise<void> | undefined
     const close = () =>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Sparkles, X } from 'lucide-react'
+import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components'
+import { Button } from './ui/Button'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../lib/store'
@@ -14,18 +16,14 @@ interface Msg {
 // Until the model layer exists (stage 4) every question gets the same local
 // summary. A model-backed reply replaces `reply` and appends to the last
 // assistant message as it streams.
-export function Assistant({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const store = useStore()
   const { t } = useTranslation()
   const format = useFormat()
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => {
-    if (open) field.current?.focus()
-  }, [open])
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [msgs])
@@ -40,58 +38,63 @@ export function Assistant({ open, onClose }: { open: boolean; onClose: () => voi
   }
 
   return (
-    <>
-      <div className={`scrim ${open ? 'show' : ''}`} onClick={onClose} />
-      <aside className={`assistant ${open ? 'open' : ''}`} aria-hidden={!open} aria-label={t('assistant.label')}>
-        <header>
-          <div className="assistant-title">
-            <span className="orb"><Sparkles size={14} /></span>
-            <div>
-              <strong>{t('assistant.title')}</strong>
-              <small>{t('assistant.mode')}</small>
-            </div>
-          </div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('assistant.close')}><X size={18} /></button>
-        </header>
-
-        <div className="assistant-body" ref={scroller}>
-          {msgs.length === 0 && (
-            <div className="assistant-empty">
-              <p>{t('assistant.empty')}</p>
-              <div className="suggestions">
-                <button onClick={() => ask(t('assistant.suggestion'))}>{t('assistant.suggestion')}</button>
+    <ModalOverlay isOpen={open} onOpenChange={onOpenChange} isDismissable className="assistant-overlay">
+      <Modal className="assistant">
+        <Dialog aria-label={t('assistant.label')} className="assistant-dialog">
+          <header>
+            <div className="assistant-title">
+              <span className="orb"><Sparkles size={14} aria-hidden /></span>
+              <div>
+                <Heading slot="title">{t('assistant.title')}</Heading>
+                <small>{t('assistant.mode')}</small>
               </div>
             </div>
-          )}
-          {msgs.map((m, i) => (
-            <div key={i} className={`bubble from-${m.role}`}>{m.content}</div>
-          ))}
-        </div>
+            <Button variant="ghost" icon onPress={() => onOpenChange(false)} aria-label={t('assistant.close')}>
+              <X size={18} aria-hidden />
+            </Button>
+          </header>
 
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault()
-            ask(input)
-          }}
-        >
-          <textarea
-            ref={field}
-            rows={1}
-            value={input}
-            placeholder={t('assistant.placeholder')}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                ask(input)
-              }
+          <div className="assistant-body" ref={scroller}>
+            {msgs.length === 0 && (
+              <div className="assistant-empty">
+                <p>{t('assistant.empty')}</p>
+                <div className="suggestions">
+                  <button onClick={() => ask(t('assistant.suggestion'))}>{t('assistant.suggestion')}</button>
+                </div>
+              </div>
+            )}
+            {msgs.map((m, i) => (
+              <div key={i} className={`bubble from-${m.role}`}>{m.content}</div>
+            ))}
+          </div>
+
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault()
+              ask(input)
             }}
-          />
-          <button className="send" disabled={!input.trim()} aria-label={t('assistant.send')}><ArrowUp size={16} /></button>
-        </form>
-      </aside>
-    </>
+          >
+            <textarea
+              // The dialog moves focus here when it opens: the question is the first thing to type.
+              autoFocus
+              rows={1}
+              value={input}
+              placeholder={t('assistant.placeholder')}
+              aria-label={t('assistant.placeholder')}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  ask(input)
+                }
+              }}
+            />
+            <button className="send" disabled={!input.trim()} aria-label={t('assistant.send')}><ArrowUp size={16} aria-hidden /></button>
+          </form>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   )
 }
 

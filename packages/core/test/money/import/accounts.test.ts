@@ -5,7 +5,7 @@ import type { ParsedStatement } from '../../../src/money/types.js'
 import { T0, uuid } from '../helpers.js'
 
 function account(p: Partial<Account>): Account {
-  return { id: uuid(), name: 'A', institution: null, type: 'checking', currency: 'EUR', externalId: null, bankProfileId: null, createdAt: T0, updatedAt: T0, ...p }
+  return { id: uuid(), name: 'A', nameIsDefault: false, institution: null, type: 'checking', currency: 'EUR', externalId: null, bankProfileId: null, createdAt: T0, updatedAt: T0, ...p }
 }
 
 function statement(a: ParsedStatement['account'], format: ParsedStatement['format'] = 'ofx'): ParsedStatement {
@@ -34,17 +34,17 @@ describe('resolveAccount', () => {
 
   it('names a new account after the bank and the last digits, never the whole number', () => {
     const d = resolveAccount(statement({ externalId: '00000123456', institution: 'Banque Fictive', type: 'savings' }), { accounts: [], single: true })
-    expect(d).toMatchObject({ kind: 'create', account: { name: 'Banque Fictive …3456', type: 'savings', externalId: '00000123456' } })
+    expect(d).toMatchObject({ kind: 'create', account: { name: 'Banque Fictive …3456', nameIsDefault: true, type: 'savings', externalId: '00000123456' } })
     // A bank code is not a name.
-    expect(resolveAccount(statement({ externalId: '00000123456', institution: '99999' }), { accounts: [], single: true })).toMatchObject({ account: { name: '…3456', type: 'checking' } })
+    expect(resolveAccount(statement({ externalId: '00000123456', institution: '99999' }), { accounts: [], single: true })).toMatchObject({ account: { name: '…3456', nameIsDefault: true, type: 'checking' } })
   })
 
   it('creates an account for a statement without a number only when no account of its currency exists', () => {
     const qif = statement({ name: 'Chèques' }, 'qif')
-    expect(resolveAccount(qif, { accounts: [account({ currency: 'CAD' })], single: true })).toMatchObject({ kind: 'create', account: { name: 'Chèques', currency: 'EUR' } })
+    expect(resolveAccount(qif, { accounts: [account({ currency: 'CAD' })], single: true })).toMatchObject({ kind: 'create', account: { name: 'Chèques', nameIsDefault: false, currency: 'EUR' } })
     const eur = account({})
     expect(resolveAccount(qif, { accounts: [eur], single: true })).toEqual({ kind: 'ask', candidates: [eur.id] })
-    expect(resolveAccount(qif, { accounts: [eur], single: true, newAccount: { name: 'Nouveau' } })).toMatchObject({ kind: 'create', account: { name: 'Nouveau' } })
+    expect(resolveAccount(qif, { accounts: [eur], single: true, newAccount: { name: 'Nouveau' } })).toMatchObject({ kind: 'create', account: { name: 'Nouveau', nameIsDefault: false } })
     expect(resolveAccount(qif, { accounts: [eur], single: true, target: eur })).toMatchObject({ kind: 'existing', how: 'caller' })
     expect(resolveAccount(statement({}, 'qif'), { accounts: [], single: true, target: account({ currency: 'USD' }) })).toMatchObject({ kind: 'refuse', code: 'currency-mismatch' })
   })

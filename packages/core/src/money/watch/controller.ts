@@ -16,6 +16,8 @@ export interface WatchControllerOptions {
   dataDir: string
   /** The import folder while the user has not chosen one. */
   defaultFolder: string
+  /** The user's Downloads folder, offered as the second folder. */
+  downloadsFolder?: string | null
   /** False: never watch, whatever the settings say (tests, or a core without a file system to watch). */
   allowed: boolean
   timing?: WatcherTiming
@@ -30,7 +32,7 @@ export class WatchController {
 
   constructor(private readonly options: WatchControllerOptions) {
     const { money, clock } = options
-    this.store = new ImportSettingsStore(options.db, options.defaultFolder)
+    this.store = new ImportSettingsStore(options.db, options.defaultFolder, options.downloadsFolder ?? null)
     this.watcher = new FolderWatcher({
       importFile: (bytes, input) => money.importFile(bytes, input),
       alreadyImported: (hash) => money.alreadyImported(hash),

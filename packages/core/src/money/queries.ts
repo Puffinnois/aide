@@ -4,13 +4,13 @@
 import {
   DEFAULT_PAGE_LIMIT,
   MerchantSchema,
-  TransactionSchema,
+  TransactionListItemSchema,
   type CurrencyTotals,
   type MerchantPage,
   type MerchantQuery,
   type MerchantSummary,
   type MerchantTotal,
-  type Transaction,
+  type TransactionListItem,
   type TransactionPage,
   type TransactionQuery,
 } from '@aide/shared'
@@ -48,7 +48,8 @@ class Where {
 const TRANSACTION_COLUMNS = `
   t.id, t.account_id AS accountId, t.date, t.amount_minor AS amountMinor, t.description, t.merchant_id AS merchantId,
   t.category, t.category_by_user AS categoryByUser, t.external_id AS externalId, t.fingerprint, t.source,
-  t.import_run_id AS importRunId, t.created_at AS createdAt`
+  t.import_run_id AS importRunId, t.created_at AS createdAt,
+  m.name AS merchantName, (t.category_by_user = 0 AND m.category IS NULL) AS uncategorised`
 
 const MERCHANT_COLUMNS = `
   m.id, m.key, m.name, m.category, m.category_source AS categorySource,
@@ -72,7 +73,21 @@ export class MoneyQueries {
       .get(accountId) as AccountStats
   }
 
-  transactions(query: TransactionQuery): TransactionPage {
+  /**
+   * The latest day the account has data for, up to `today`: its last transaction or balance
+   * anchor, as the analysis reads it (Context.dataThrough).
+   */
+  lastDataDate(accountId: string, today: string): string | null {
+    return this.db
+      .prepare(`
+        SELECT max(d) FROM (
+          SELECT max(date) AS d FROM transactions WHERE account_id = ? AND date <= ?
+          UNION ALL SELECT max(date) FROM balance_anchors WHERE account_id = ? AND date <= ?)`)
+      .pluck()
+      .get(accountId, today, accountId, today) as string | null
+  }
+
+  transactions(query: TransactionQuery): Omit<TransactionPage, 'combined'> {
     const where = new Where()
     if (query.accountId !== undefined) where.add('t.account_id = ?', query.accountId)
     if (query.from !== undefined) where.add('t.date >= ?', query.from)
@@ -193,7 +208,7 @@ export class MoneyQueries {
   }
 }
 
-function toTransaction(row: unknown): Transaction {
+function toTransaction(row: unknown): TransactionListItem {
   const r = row as Record<string, unknown>
-  return TransactionSchema.parse({ ...r, categoryByUser: r['categoryByUser'] === 1 })
+  return TransactionListItemSchema.parse({ ...r, categoryByUser: r['categoryByUser'] === 1, uncategorised: r['uncategorised'] === 1 })
 }

@@ -26,6 +26,7 @@ export function monthlyEstimate(ctx: Context, models: readonly SeriesModel[], wi
     return l
   }
   let incomeMinor = 0
+  let committedCount = 0
   for (const m of models) {
     const { state, category, usualAmountMinor } = m.series
     if (state !== 'active' && state !== 'overdue') continue
@@ -35,6 +36,7 @@ export function monthlyEstimate(ctx: Context, models: readonly SeriesModel[], wi
       const l = line(category)
       l.monthlyMinor -= perMonth(m)
       l.fixedMinor -= perMonth(m)
+      committedCount++
     }
   }
   if (window !== undefined) {
@@ -56,5 +58,7 @@ export function monthlyEstimate(ctx: Context, models: readonly SeriesModel[], wi
     incomeMinor,
     spendMinor: sorted.reduce((s, l) => s + l.monthlyMinor, 0),
     lines: sorted,
+    committedCount,
+    averageDays: window?.days ?? null,
   }
 }

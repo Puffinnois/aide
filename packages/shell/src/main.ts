@@ -2,10 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { AideBridge } from '@aide/shared'
+import type { AideBridgeInfo } from '@aide/shared'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { isAutostartEnabled, launchedAtLogin, setAutostart } from './autostart.js'
 import { CoreProcess, CoreStartError, type CoreEndpoint } from './core-process.js'
+import { serveOpenImportFolder } from './import-folder.js'
 import { planSecret, rememberPassphraseMode } from './key-store.js'
 import { createMainWindow, serveBridge, showWindow } from './main-window.js'
 import { paths } from './paths.js'
@@ -85,6 +86,8 @@ function coreEnv(dataDir: string, token: string, secret: Record<string, string>)
   Object.assign(env, secret, { AIDE_DATA_DIR: dataDir, AIDE_TOKEN: token, AIDE_PORT: String(storedPort(dataDir)) })
   // The default import folder (else the core uses ~/Aide/Import): tests point it at a temporary folder.
   if (process.env.AIDE_IMPORT_DIR) env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR
+  // What "Also watch Downloads" offers. Set deliberately: the filter above drops AIDE_ variables.
+  env.AIDE_DOWNLOADS_DIR = process.env.AIDE_DOWNLOADS_DIR ?? app.getPath('downloads')
   if (devServerUrl) env.AIDE_DEV_ORIGINS = new URL(devServerUrl).origin
   else env.AIDE_UI_DIR = paths.uiDist()
   return env
@@ -153,7 +156,7 @@ async function start(): Promise<void> {
   const dataDir = app.getPath('userData')
   const token = randomBytes(32).toString('hex')
 
-  serveBridge((): AideBridge | null =>
+  serveBridge((): AideBridgeInfo | null =>
     endpoint && {
       apiBase: `http://127.0.0.1:${endpoint.port}`,
       token: endpoint.token,
@@ -161,6 +164,7 @@ async function start(): Promise<void> {
       appVersion: app.getVersion(),
     },
   )
+  serveOpenImportFolder(() => endpoint && { apiBase: `http://127.0.0.1:${endpoint.port}`, token: endpoint.token })
 
   const open = () => {
     if (mainWindow) showWindow(mainWindow)

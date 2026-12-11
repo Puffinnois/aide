@@ -7,7 +7,9 @@
 // - Query values arrive as strings. The schemas parse them (so `z.input` is what a client sends
 //   and `z.infer` what the core reads); lists are comma-separated ("status=open,dismissed").
 // - Paged lists answer `{ items, total, limit, offset }`; `total` counts every match.
-// - Amounts are integer minor units, never summed across currencies: totals come per currency.
+// - Amounts are integer minor units, never summed across currencies as they are: totals come per
+//   currency, and combined figures are converted to the display currency first (rates.ts), with
+//   the rates they used and what they left out.
 import { z } from 'zod'
 import { BankProfileOriginSchema, BankProfileSchema, CsvProfileSchema } from './bank-profile.js'
 import { IsoDateSchema } from './dates.js'
@@ -24,12 +26,14 @@ import {
   IdSchema,
   ImportRunSchema,
   MerchantSchema,
+  MonthlyEstimateLineSchema,
   MonthlyEstimateSchema,
   RecurringSchema,
   RecurringStateSchema,
   TransactionSchema,
 } from './finance.js'
 import { CurrencySchema, MinorSchema } from './money.js'
+import { ExchangeRatesSchema } from './rates.js'
 
 const Count = z.number().int().nonnegative()
 
@@ -89,11 +93,65 @@ export const AccountSummarySchema = AccountSchema.extend({
   balance: AccountBalanceSchema.nullable(),
   firstTransactionDate: IsoDateSchema.nullable(),
   lastTransactionDate: IsoDateSchema.nullable(),
+  /**
+   * The latest day the account has data for, its last transaction or balance, at most today:
+   * "updated Dec 9". The day the stale alert and missed payments are judged at.
+   */
+  lastDataDate: IsoDateSchema.nullable(),
   transactionCount: Count,
+  /** The last four characters of the account number (`externalId`), for "••• 4417"; null without one. */
+  numberEnding: z.string().min(1).max(4).nullable(),
 })
 export type AccountSummary = z.infer<typeof AccountSummarySchema>
 
-export const AccountListSchema = listOf(AccountSummarySchema)
+/**
+ * What a converted figure rests on. `rates` is null when nothing needed converting or no rates
+ * are stored yet; otherwise it holds the rates used, for the currencies concerned only.
+ */
+const conversion = {
+  /** The display currency. */
+  currency: CurrencySchema,
+  rates: ExchangeRatesSchema.nullable(),
+}
+
+/** Why an account is not in a combined figure. */
+export const LeftOutReasonSchema = z.enum([
+  /** No statement balance and none typed in. */
+  'no-balance',
+  /** Its currency is not the display currency and there is no rate for it (none fetched yet, offline). */
+  'no-rate',
+])
+export type LeftOutReason = z.infer<typeof LeftOutReasonSchema>
+
+export const LeftOutAccountSchema = z.object({ accountId: IdSchema, currency: CurrencySchema, reason: LeftOutReasonSchema })
+export type LeftOutAccount = z.infer<typeof LeftOutAccountSchema>
+
+/**
+ * Every account's balance together, in the display currency (spec §7.8). A credit card's balance
+ * counts as it is, a debt being negative. Accounts without a balance, or without a rate for their
+ * currency, are left out and named, so the interface can say what the figure does not cover.
+ */
+export const CombinedTotalSchema = z.object({
+  ...conversion,
+  amountMinor: MinorSchema,
+  /** The accounts counted, in the order of the account list. */
+  accounts: z.array(
+    z.object({
+      accountId: IdSchema,
+      currency: CurrencySchema,
+      /** In the account's own currency. */
+      balanceMinor: MinorSchema,
+      /** In the display currency. */
+      amountMinor: MinorSchema,
+      /** False for an account already in the display currency. */
+      converted: z.boolean(),
+    }),
+  ),
+  leftOut: z.array(LeftOutAccountSchema),
+})
+export type CombinedTotal = z.infer<typeof CombinedTotalSchema>
+
+export const AccountListSchema = listOf(AccountSummarySchema).extend({ total: CombinedTotalSchema })
 export type AccountList = z.infer<typeof AccountListSchema>
 
 const AccountName = z.string().trim().min(1).max(120)
@@ -109,7 +167,8 @@ export type AccountCreate = z.infer<typeof AccountCreateSchema>
 
 export const AccountPatchSchema = z
   .strictObject({
-    name: AccountName.optional(),
+    /** The user's own name; null gives the account back its default label (an undo, or an emptied name). */
+    name: AccountName.nullable().optional(),
     type: AccountTypeSchema.optional(),
     institution: Institution.nullable().optional(),
   })
@@ -197,13 +256,38 @@ export const CurrencyTotalsSchema = z.object({
 })
 export type CurrencyTotals = z.infer<typeof CurrencyTotalsSchema>
 
-export const TransactionPageSchema = pageOf(TransactionSchema).extend({
+/** A transaction as the list shows it: with its merchant's name, and whether anything categorised it. */
+export const TransactionListItemSchema = TransactionSchema.extend({
+  merchantName: z.string().min(1).nullable(),
+  /** Neither the user, a rule nor the model gave it a category: its `other` is a placeholder. */
+  uncategorised: z.boolean(),
+})
+export type TransactionListItem = z.infer<typeof TransactionListItemSchema>
+
+/**
+ * The matching transactions of every currency together, in the display currency. Currencies
+ * without a rate are left out of the sums and named.
+ */
+export const ConvertedTotalsSchema = z.object({
+  ...conversion,
+  inMinor: MinorSchema.nonnegative(),
+  outMinor: MinorSchema.nonpositive(),
+  convertedCurrencies: z.array(CurrencySchema),
+  leftOutCurrencies: z.array(CurrencySchema),
+})
+export type ConvertedTotals = z.infer<typeof ConvertedTotalsSchema>
+
+export const TransactionPageSchema = pageOf(TransactionListItemSchema).extend({
   totals: z.array(CurrencyTotalsSchema),
+  combined: ConvertedTotalsSchema,
 })
 export type TransactionPage = z.infer<typeof TransactionPageSchema>
 
-/** The user's own category for one transaction; recategorising its merchant leaves it alone after this. */
-export const TransactionPatchSchema = z.strictObject({ category: CategorySchema })
+/**
+ * The user's own category for one transaction; recategorising its merchant leaves it alone after
+ * this. null withdraws it: the transaction takes its merchant's category again (an undo).
+ */
+export const TransactionPatchSchema = z.strictObject({ category: CategorySchema.nullable() })
 export type TransactionPatch = z.infer<typeof TransactionPatchSchema>
 
 // Import
@@ -394,3 +478,31 @@ export const EstimateResponseSchema = z.object({
   notes: z.array(AnalysisNoteSchema),
 })
 export type EstimateResponse = z.infer<typeof EstimateResponseSchema>
+
+/** `GET /v1/estimate` takes no parameters; any is refused. */
+export const CombinedEstimateQuerySchema = z.strictObject({})
+
+/**
+ * The monthly estimate of every account together, in the display currency: "committed this
+ * month" and "day to day" across accounts. Each category line is the sum over accounts; the
+ * totals are the sums of the lines. An account in a currency without a rate is left out and named.
+ */
+export const CombinedEstimateResponseSchema = z.object({
+  ...conversion,
+  today: IsoDateSchema,
+  incomeMinor: MinorSchema.nonnegative(),
+  /** Sum of the lines. */
+  spendMinor: MinorSchema.nonnegative(),
+  /** Committed recurring payments: the sum of the lines' fixed parts. */
+  committedMinor: MinorSchema.nonnegative(),
+  /** How many recurring payments `committedMinor` is made of. */
+  committedCount: Count,
+  /** The rest, averaged from day-to-day spending. */
+  dayToDayMinor: MinorSchema.nonnegative(),
+  /** The longest period, in days, any account's day-to-day average rests on; null with no data. */
+  averageDays: z.number().int().positive().nullable(),
+  lines: z.array(MonthlyEstimateLineSchema),
+  accounts: z.array(z.object({ accountId: IdSchema, currency: CurrencySchema, converted: z.boolean() })),
+  leftOut: z.array(LeftOutAccountSchema),
+})
+export type CombinedEstimateResponse = z.infer<typeof CombinedEstimateResponseSchema>

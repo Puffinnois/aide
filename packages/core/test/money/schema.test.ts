@@ -39,7 +39,7 @@ function transaction(db: Db, accountId: string, overrides: Record<string, unknow
 describe('migration 002', () => {
   it('applies on a fresh database', () => {
     const db = openDatabase(join(tempDir(), 'aide.db'), Buffer.from(randomKey(), 'hex'))
-    expect(migrate(db)).toBe(2)
+    expect(migrate(db, MIGRATIONS.slice(0, 2))).toBe(2)
     db.close()
   })
 
@@ -52,7 +52,7 @@ describe('migration 002', () => {
     stage0.close()
 
     const db = openDatabase(file, key)
-    expect(migrate(db)).toBe(2)
+    expect(migrate(db, MIGRATIONS.slice(0, 2))).toBe(2)
     expect(db.prepare(`SELECT value FROM settings WHERE key = 'locale'`).pluck().get()).toBe('"fr"')
     expect(db.prepare('SELECT count(*) FROM accounts').pluck().get()).toBe(0)
     expect(db.pragma('foreign_key_check')).toEqual([])

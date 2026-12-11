@@ -3,7 +3,7 @@
 // say before anything can be: a CSV profile to confirm, or the account, currency or date order.
 import { z } from 'zod'
 import { CsvInferenceSchema } from './bank-profile.js'
-import { IsoDateSchema } from './dates.js'
+import { addDays, IsoDateSchema } from './dates.js'
 import { IdSchema, ImportErrorSchema, ImportFormatSchema, ImportRunSchema, ImportWarningSchema } from './finance.js'
 import { CurrencySchema, MinorSchema } from './money.js'
 
@@ -74,6 +74,11 @@ export const ImportResultSchema = z.discriminatedUnion('status', [
     format: ImportFormatSchema.nullable(),
     /** With `account`: the accounts the file could go to (same currency), for the user to pick. */
     accountCandidates: z.array(IdSchema),
+    /**
+     * With `account`: the booking dates the file covers, so the interface can tell which
+     * candidate it continues (datesFollowOn with the account's lastDataDate). Null otherwise.
+     */
+    dates: z.object({ first: IsoDateSchema, last: IsoDateSchema }).nullable(),
     /** With `currency` on a CSV file: the profile it was read with. */
     bankProfileId: z.string().min(1).nullable(),
   }),
@@ -87,3 +92,16 @@ export const ImportResultSchema = z.discriminatedUnion('status', [
 export type ImportResult = z.infer<typeof ImportResultSchema>
 
 export const MAX_REPORTED_CONFLICTS = 100
+
+/** A weekend and a bank holiday: how far after an account's last data a file may start and still follow on. */
+export const FOLLOW_ON_DAYS = 4
+
+/**
+ * Whether a file covering `first` to `last` continues an account whose data ends on
+ * `lastDataDate`: it adds days after that, and starts no more than FOLLOW_ON_DAYS later (an
+ * overlap is fine, the import recognises the rows already known). For "dates follow on".
+ */
+export function datesFollowOn(lastDataDate: string | null, first: string, last: string): boolean {
+  if (lastDataDate === null || last <= lastDataDate) return false
+  return first <= addDays(lastDataDate, FOLLOW_ON_DAYS + 1)
+}

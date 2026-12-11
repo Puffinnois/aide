@@ -20,11 +20,19 @@ export class ImportSettingsStore {
     private readonly db: Db,
     /** The folder used while the user has not chosen one. */
     private readonly defaultFolder: string,
+    /** The user's Downloads folder, offered as the second folder; null when there is none. */
+    private readonly downloadsFolder: string | null = null,
   ) {}
 
   get(): ImportSettings {
     const s = this.stored()
-    return { folder: s.folder ?? this.defaultFolder, folderIsDefault: s.folder === null, watch: s.watch, extraFolder: s.extraFolder }
+    return {
+      folder: s.folder ?? this.defaultFolder,
+      folderIsDefault: s.folder === null,
+      watch: s.watch,
+      extraFolder: s.extraFolder,
+      downloadsFolder: this.downloadsFolder !== null && isDirectory(this.downloadsFolder) ? this.downloadsFolder : null,
+    }
   }
 
   /** Writes an already checked patch. */
@@ -53,6 +61,14 @@ export class ImportSettingsStore {
       if (key === KEYS.extraFolder && (typeof v === 'string' || v === null)) out.extraFolder = v
     }
     return out
+  }
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
   }
 }
 

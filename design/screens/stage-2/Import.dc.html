@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import a statement</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--good:#0ca30c;--overlay:0 30px 80px -20px rgba(0,0,0,.7)}
+.t-light{--bg:#f6f6f3;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--good:#007800;--overlay:0 30px 80px -24px rgba(11,11,11,.35)}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.step{font:600 13px Inter;border:0;background:transparent;color:var(--text-2);padding:8px 12px;border-radius:10px;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font:400 13px/1.45 Inter;color:var(--text-2)}
+.t th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.t td{padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.t tbody tr:last-child td{border-bottom:0}
+select{font:500 13px Inter;background:var(--panel-2);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;padding:5px 6px;width:100%}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; min-height: 100vh; padding: 36px; box-sizing: border-box">
+  <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center" role="tablist" aria-label="Import steps (prototype)">
+      <span style="font: 650 11.5px Inter; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 8px">Prototype step</span>
+      <sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+        <button class="step" role="tab" aria-selected="{{ s.on }}" onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.label }}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ isDrop }}" hint-placeholder-val="{{ true }}">
+      <div style="position: relative; min-height: 640px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--panel)">
+        <div style="padding: 28px; opacity: .35" aria-hidden="true">
+          <div style="font: 600 34px/1.15 'Space Grotesk'; letter-spacing: -.03em">Money</div>
+          <div style="height: 110px; margin-top: 20px; border-radius: 16px; background: var(--panel-2)"></div>
+          <div style="height: 300px; margin-top: 18px; border-radius: 16px; background: var(--panel-2)"></div>
+        </div>
+        <div style="position: absolute; inset: 16px; border: 2px dashed var(--accent); border-radius: 16px; background: var(--accent-soft); display: grid; place-items: center; text-align: center">
+          <div>
+            <div style="font: 600 25px/1.2 'Space Grotesk'; letter-spacing: -.025em">Drop to import releve-novembre.csv</div>
+            <p style="margin: 8px auto 0; max-width: 46ch; color: var(--text-2)">OFX, QFX, CAMT.053, QIF and CSV. Nothing leaves this computer. Files already imported are recognised, so overlapping periods are safe.</p>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 0; color: var(--muted); font-size: 13px">Dragging a file anywhere over the window shows this target. The same flow starts from the file picker, the command palette, or a file waiting in the import folder.</p>
+    </sc-if>
+
+    <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h-prof" style="background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: var(--overlay); max-width: 980px">
+        <h1 id="h-prof" style="margin: 0; font: 600 17px/1.35 Inter">Check how to read this file</h1>
+        <p style="margin: 6px 0 16px; color: var(--text-2); max-width: 70ch">releve-novembre.csv does not match a bank Aide knows. This is our best reading of its columns. Correct anything that is wrong; Aide remembers it for the next file from this bank.</p>
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 13.5px; color: var(--text-2); margin-bottom: 14px">
+          <span>Separator: <strong style="color: var(--text)">semicolon</strong></span>
+          <span>Encoding: <strong style="color: var(--text)">Latin-1</strong></span>
+          <span>Decimal: <strong style="color: var(--text)">comma</strong></span>
+          <span style="display: inline-flex; gap: 6px; align-items: center"><span style="background: var(--warning-soft); color: var(--warning); font: 650 11.5px Inter; border-radius: 999px; padding: 2px 8px">Check</span>Dates: day first or month first? Every date fits both.</span>
+        </div>
+        <div style="overflow-x: auto; border: 1px solid var(--line); border-radius: 12px">
+          <table class="t" style="min-width: 760px">
+            <thead><tr>
+              <th scope="col" style="width: 16%"><select aria-label="Column 1 is"><option>Date</option></select><div style="font-weight: 500; color: var(--muted); margin-top: 4px">Date opération</div></th>
+              <th scope="col" style="width: 36%"><select aria-label="Column 2 is"><option>Description</option></select><div style="font-weight: 500; color: var(--muted); margin-top: 4px">Libellé</div></th>
+              <th scope="col" style="width: 16%"><select aria-label="Column 3 is"><option>Money out</option></select><div style="font-weight: 500; color: var(--muted); margin-top: 4px">Débit</div></th>
+              <th scope="col" style="width: 16%"><select aria-label="Column 4 is"><option>Money in</option></select><div style="font-weight: 500; color: var(--muted); margin-top: 4px">Crédit</div></th>
+              <th scope="col" style="width: 16%"><select aria-label="Column 5 is"><option>Ignore</option></select><div style="font-weight: 500; color: var(--muted); margin-top: 4px">Référence</div></th>
+            </tr></thead>
+            <tbody>
+              <tr><td>03/11/2026</td><td>PRLV SEPA STREAMFLIX EU</td><td>13,49</td><td><br></td><td>NX88201</td></tr>
+              <tr><td>04/11/2026</td><td>CB MONOPRIX 0311 PARIS</td><td>52,10</td><td><br></td><td>CB0311A</td></tr>
+              <tr><td>05/11/2026</td><td>VIR ATELIER NORD SALAIRE</td><td><br></td><td>2 640,00</td><td>VR55120</td></tr>
+              <tr><td>07/11/2026</td><td>PRLV SEPA AEGIS ASSURANCE</td><td>46,20</td><td><br></td><td>AG10771</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <fieldset style="border: 0; padding: 0; margin: 16px 0 0">
+          <legend style="font-weight: 600; margin-bottom: 8px">Read 03/11/2026 as</legend>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <label style="display: flex; gap: 8px; align-items: center; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 8px 12px"><input type="radio" name="dmy" checked> 3 November 2026 <span style="color: var(--muted)">(day first, usual in France)</span></label>
+            <label style="display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 12px"><input type="radio" name="dmy"> 11 March 2026</label>
+          </div>
+        </fieldset>
+        <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; align-items: center">
+          <span style="font-size: 13px; color: var(--muted)">Showing 4 of 61 rows. Totals after import: out €2,104.66, in €2,640.00.</span>
+          <div style="display: flex; gap: 8px"><button class="btn btn-g" onClick="{{ toDrop }}">Cancel</button><button class="btn btn-p" onClick="{{ toQuestion }}">Import 61 transactions</button></div>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isQuestion }}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h-q" style="background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: var(--overlay); max-width: 620px">
+        <h1 id="h-q" style="margin: 0; font: 600 17px/1.35 Inter">Which account is this file for?</h1>
+        <p style="margin: 6px 0 16px; color: var(--text-2)">A CSV file does not say which account it comes from. Aide asks once per file; with a matching statement later it links them by itself.</p>
+        <div role="radiogroup" aria-label="Account" style="display: flex; flex-direction: column; gap: 8px">
+          <label style="display: flex; gap: 12px; align-items: center; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 12px 14px"><input type="radio" name="acc" checked><span style="flex: 1"><strong>Current account</strong><br><span style="font-size: 13px; color: var(--text-2)">Banque Populaire · EUR · data to Oct 31</span></span><span style="font-size: 12.5px; color: var(--good)">Dates follow on</span></label>
+          <label style="display: flex; gap: 12px; align-items: center; border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 14px"><input type="radio" name="acc"><span style="flex: 1"><strong>Livret A</strong><br><span style="font-size: 13px; color: var(--text-2)">Banque Populaire · EUR</span></span></label>
+          <label style="display: flex; gap: 12px; align-items: center; border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 14px"><input type="radio" name="acc"><span style="flex: 1"><strong>A new account</strong><br><input aria-label="New account name" placeholder="Name, for example Joint account" style="margin-top: 6px; width: 100%; box-sizing: border-box; font: 400 13.5px Inter; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 8px"></span></label>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px"><button class="btn btn-g" onClick="{{ toProfile }}">Back</button><button class="btn btn-p" onClick="{{ toDone }}">Import to Current account</button></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h-d" style="background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; max-width: 620px">
+        <h1 id="h-d" style="margin: 0; font: 600 17px/1.35 Inter">releve-novembre.csv is imported</h1>
+        <p style="margin: 6px 0 16px; color: var(--text-2)">Current account, Nov 1 to Nov 30. The forecast and alerts are up to date.</p>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <div style="background: var(--panel-2); border-radius: 12px; padding: 12px"><div style="font: 600 25px 'Space Grotesk'">47</div><div style="font-size: 13px; color: var(--text-2)">New</div></div>
+          <div style="background: var(--panel-2); border-radius: 12px; padding: 12px"><div style="font: 600 25px 'Space Grotesk'">14</div><div style="font-size: 13px; color: var(--text-2)">Already known</div></div>
+          <div style="background: var(--panel-2); border-radius: 12px; padding: 12px"><div style="font: 600 25px 'Space Grotesk'">0</div><div style="font-size: 13px; color: var(--text-2)">Conflicting</div></div>
+        </div>
+        <details style="margin-top: 14px; color: var(--text-2); font-size: 13.5px"><summary style="cursor: pointer">2 rows skipped</summary><p style="margin: 6px 0 0">Line 1: account summary, not a transaction. Line 63: total row.</p></details>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px"><button class="btn" onClick="{{ toDrop }}">Import another</button><a href="Main.dc.html" class="btn btn-p" style="text-decoration: none">See Money</a></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="h-w" style="background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; max-width: 760px">
+        <h1 id="h-w" style="margin: 0 0 4px; font: 600 13px Inter; color: var(--muted)">Waiting in your import folder · 2</h1>
+        <p style="margin: 0 0 8px; font-size: 13.5px; color: var(--text-2)">These files arrived in ~/Aide/Import and need one answer before they can be imported. Nothing has been written for them yet.</p>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap">
+          <div style="flex: 1 1 280px; min-width: 0"><div style="font-weight: 600">export-2026-12-09.csv</div><div style="font-size: 13px; color: var(--text-2)">Unknown CSV layout · arrived 2 hours ago</div></div>
+          <button class="btn btn-p" onClick="{{ toProfile }}">Check columns</button>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0 0; border-top: 1px solid var(--line); flex-wrap: wrap">
+          <div style="flex: 1 1 280px; min-width: 0"><div style="font-weight: 600">tangerine-visa.qif</div><div style="font-size: 13px; color: var(--text-2)">Day first or month first? · arrived yesterday</div></div>
+          <button class="btn">Answer</button><button class="btn btn-g">Leave it</button>
+        </div>
+      </section>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 'drop' }; }
+  renderVals() {
+    const step = this.state.step;
+    const go = (s) => () => this.setState({ step: s });
+    const list = [['drop', 'Drop'], ['profile', 'Check columns'], ['question', 'Which account'], ['done', 'Result'], ['waiting', 'Waiting files']];
+    return {
+      theme: this.props.theme ?? 'dark',
+      steps: list.map(([id, label]) => ({ label, on: step === id ? 'true' : 'false', pick: go(id), style: step === id ? 'background: var(--accent-soft); color: var(--text)' : '' })),
+      isDrop: step === 'drop', isProfile: step === 'profile', isQuestion: step === 'question', isDone: step === 'done', isWaiting: step === 'waiting',
+      toDrop: go('drop'), toProfile: go('profile'), toQuestion: go('question'), toDone: go('done')
+    };
+  }
+}
+</script>
+</body>
+</html>

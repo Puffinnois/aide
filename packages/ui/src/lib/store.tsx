@@ -59,6 +59,8 @@ interface Store extends Saved {
   recurring: Recurring[]
   forecast: ForecastPoint[]
   alerts: Alert[]
+  /** Every sample alert, dismissed ones too: the Money view lists those to reopen them. */
+  allAlerts: Alert[]
   budget: { lines: BudgetLine[]; income: number }
   emails: Email[]
   important: Email[]
@@ -67,6 +69,7 @@ interface Store extends Saved {
   toggleReminder: (id: string) => void
   removeReminder: (id: string) => void
   dismissAlert: (id: string) => void
+  restoreAlert: (id: string) => void
   markHandled: (id: string) => void
   setRules: (fn: (r: Rules) => Rules) => void
 }
@@ -116,6 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       recurring,
       forecast,
       alerts,
+      allAlerts,
       budget,
       emails,
       important,
@@ -125,6 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setS((p) => ({ ...p, reminders: p.reminders.map((r) => (r.id === id ? { ...r, done: !r.done } : r)) })),
       removeReminder: (id) => setS((p) => ({ ...p, reminders: p.reminders.filter((r) => r.id !== id) })),
       dismissAlert: (id) => setS((p) => ({ ...p, dismissed: [...p.dismissed, id] })),
+      restoreAlert: (id) => setS((p) => ({ ...p, dismissed: p.dismissed.filter((d) => d !== id) })),
       markHandled: (id) =>
         setS((p) => ({
           ...p,
@@ -132,7 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       setRules: (fn) => setS((p) => ({ ...p, rules: fn(p.rules) })),
     }
-  }, [s, buffer, txns, balance, recurring, forecast, alerts, budget, emails, important])
+  }, [s, buffer, txns, balance, recurring, forecast, alerts, allAlerts, budget, emails, important])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

@@ -86,6 +86,7 @@ const ROUTE_CALLS: [string, string][] = [
   ['POST', path(ROUTES.accountBalance, randomUUID())],
   ['GET', path(ROUTES.accountForecast, randomUUID())],
   ['GET', path(ROUTES.accountEstimate, randomUUID())],
+  ['GET', ROUTES.estimate],
   ['GET', ROUTES.transactions],
   ['PATCH', path(ROUTES.transaction, randomUUID())],
   ['POST', ROUTES.imports],
@@ -192,6 +193,16 @@ describe('accounts', () => {
     const renamed = await core.send('PATCH', path(ROUTES.account, created.id), { name: 'Joint', type: 'savings' }, AccountSummarySchema)
     expect(renamed).toMatchObject({ name: 'Joint', type: 'savings' })
     expect(await core.get(path(ROUTES.account, created.id), AccountSummarySchema)).toMatchObject({ name: 'Joint' })
+  })
+
+  it('tells a name the user gave from a default one, and gives the default back on name: null', async () => {
+    const core = await apiCore()
+    const created = await core.send('POST', ROUTES.accounts, { name: 'Compte courant', currency: 'EUR' }, AccountSummarySchema, 201)
+    expect(created.nameIsDefault).toBe(false)
+    const reset = await core.send('PATCH', path(ROUTES.account, created.id), { name: null }, AccountSummarySchema)
+    expect(reset).toMatchObject({ name: 'Compte courant', nameIsDefault: true })
+    const named = await core.send('PATCH', path(ROUTES.account, created.id), { name: 'Joint' }, AccountSummarySchema)
+    expect(named).toMatchObject({ name: 'Joint', nameIsDefault: false })
   })
 
   it.each([

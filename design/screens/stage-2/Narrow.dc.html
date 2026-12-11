@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Argent, écran étroit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--side:#0f0f11;--panel:#151517;--panel-2:#1c1c1f;--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--series:#3987e5;--axis:#383835}
+.t-light{--bg:#f6f6f3;--side:#f0efeb;--panel:#fff;--panel-2:#f6f6f3;--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--series:#2a78d6;--axis:#c3c2b7}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:44px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pill{font:650 11.5px Inter;letter-spacing:.04em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.tab{flex:1;text-align:center;font:600 11.5px Inter;color:var(--muted);text-decoration:none;padding:10px 0 12px}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="width: 390px; height: 1300px; background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <main style="flex: 1; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+    <header style="display: flex; justify-content: space-between; align-items: center">
+      <h1 style="margin: 0; font: 600 30px/1.15 'Space Grotesk'; letter-spacing: -0.03em">Argent</h1>
+      <button class="btn" aria-label="Rechercher ou agir" style="min-width: 44px; padding: 0">⌘</button>
+    </header>
+    <p style="margin: 0; color: var(--text-2)">6 104,37 € sur 3 comptes. Point le plus bas : 318,40 € le 28 déc., après le loyer.</p>
+    <a href="Import.dc.html" class="btn btn-p" style="text-decoration: none">Importer un relevé</a>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div class="card"><div style="font: 600 12.5px Inter; color: var(--muted)">Engagé ce mois</div><div style="font: 600 22px 'Space Grotesk'">1 482 €</div></div>
+      <div class="card"><div style="font: 600 12.5px Inter; color: var(--muted)">Courant, estimé</div><div style="font: 600 22px 'Space Grotesk'">984 €</div></div>
+    </div>
+
+    <section class="card" aria-labelledby="n-al">
+      <h2 id="n-al" style="margin: 0 0 8px; font: 600 13px Inter; color: var(--muted)">À vérifier · 3</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line)">
+        <span class="pill" style="align-self: flex-start; background: var(--critical-soft); color: var(--critical)">Urgent</span>
+        <strong>Aegis Assurance n'a pas été payée ce mois-ci</strong>
+        <span style="font-size: 13.5px; color: var(--text-2)">Habituellement 46,20 € vers le 5. Rien depuis 6 jours.</span>
+        <div style="display: flex; gap: 8px"><button class="btn" style="flex: 1">Me le rappeler</button><button class="btn" style="flex: 1; background: transparent; border-color: transparent">Ignorer</button></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px">
+        <span class="pill" style="align-self: flex-start; background: var(--warning-soft); color: var(--warning)">À voir</span>
+        <strong>Streamflix passe de 13,49 € à 15,49 €</strong>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="n-fc">
+      <h2 id="n-fc" style="margin: 0; font: 600 13px Inter; color: var(--muted)">30 prochains jours, compte courant</h2>
+      <div style="font: 600 30px/1.2 'Space Grotesk'; letter-spacing: -.03em; margin-top: 6px">2 941,18 €</div>
+      <svg viewBox="0 0 340 120" style="width: 100%; height: auto; display: block; margin-top: 8px" role="img" aria-label="Solde projeté : point bas de 318 € le 28 décembre">
+        <line x1="0" y1="104" x2="340" y2="104" stroke="var(--axis)"/>
+        <line x1="0" y1="88" x2="340" y2="88" stroke="var(--warning)" stroke-dasharray="2 4"/>
+        <text x="338" y="82" text-anchor="end" fill="var(--warning)" font-size="11" font-family="Inter">Marge 500 €</text>
+        <polyline fill="none" stroke="var(--series)" stroke-width="2" stroke-dasharray="6 4" points="0,10 60,18 100,46 160,54 220,62 268,96 290,98 304,24 340,30"/>
+      </svg>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)"><span>11 déc.</span><span>Bas : 318,40 €, 28 déc.</span></div>
+      <button class="btn" style="width: 100%; margin-top: 10px">Voir en tableau</button>
+    </section>
+
+    <section class="card" aria-labelledby="n-tx">
+      <h2 id="n-tx" style="margin: 0 0 4px; font: 600 13px Inter; color: var(--muted)">Opérations</h2>
+      <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Monoprix</div><div style="font-size: 12.5px; color: var(--muted)">10 déc. · Alimentation</div></div><span style="font-variant-numeric: tabular-nums">−38,72 €</span></div>
+      <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Paiement par carte</div><div style="font-size: 12.5px; color: var(--muted)">9 déc. · Sans catégorie</div></div><span style="font-variant-numeric: tabular-nums">−24,50 €</span></div>
+      <div style="display: flex; gap: 12px; padding: 10px 0"><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Virement vers Livret A</div><div style="font-size: 12.5px; color: var(--muted)">5 déc. · Virements</div></div><span style="font-variant-numeric: tabular-nums">−200,00 €</span></div>
+    </section>
+  </main>
+  <nav aria-label="Principal" style="display: flex; background: var(--side); border-top: 1px solid var(--line)">
+    <a class="tab" href="Today.dc.html">Aujourd'hui</a><a class="tab" href="#">Courrier</a><a class="tab" href="#" aria-current="page" style="color: var(--accent)">Argent</a><a class="tab" href="#">Rappels</a><a class="tab" href="#">Réglages</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"light"},"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'light' };
+  }
+}
+</script>
+</body>
+</html>

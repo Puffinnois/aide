@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--side:#0f0f11;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--good:#0ca30c;--series:#3987e5;--series-soft:#184f95;--grid:#2c2c2a;--axis:#383835;--shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -18px rgba(0,0,0,.8)}
+.t-light{--bg:#f6f6f3;--side:#f0efeb;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--good:#007800;--series:#2a78d6;--series-soft:#86b6ef;--grid:#e1e0d9;--axis:#c3c2b7;--shadow:0 1px 2px rgba(11,11,11,.04),0 10px 28px -20px rgba(11,11,11,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px 20px;min-width:0}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.pill{font:650 11.5px Inter;letter-spacing:.04em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font:400 13.5px/1.5 Inter;color:var(--text-2)}
+.t th{font:650 11.5px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.t td{padding:10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.t tbody tr:last-child td{border-bottom:0}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; display: flex; flex-wrap: wrap; min-height: 100vh">
+  <nav aria-label="Main" style="flex: 0 0 236px; background: var(--side); border-right: 1px solid var(--line); padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+      <span style="width: 28px; height: 28px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700">A</span>
+      <span style="font-weight: 650; font-size: 15px">Aide</span>
+    </div>
+    <a href="Today.dc.html" style="color: var(--text-2); text-decoration: none; padding: 9px 10px; border-radius: 10px">Today</a>
+    <a href="#" style="color: var(--text-2); text-decoration: none; padding: 9px 10px; border-radius: 10px">Inbox <span style="color: var(--muted); font-size: 12.5px">· sample</span></a>
+    <a href="#" aria-current="page" style="color: var(--text); text-decoration: none; padding: 9px 10px; border-radius: 10px; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); font-weight: 600">Money</a>
+    <a href="#" style="color: var(--text-2); text-decoration: none; padding: 9px 10px; border-radius: 10px">Reminders</a>
+    <a href="#" style="color: var(--text-2); text-decoration: none; padding: 9px 10px; border-radius: 10px">Settings</a>
+    <div style="flex-grow: 1"></div>
+    <button class="btn btn-g" style="justify-content: space-between; width: 100%; border: 1px solid var(--line)">Search or act <kbd style="font: 500 11.5px Inter; color: var(--muted)">Ctrl K</kbd></button>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 36px; box-sizing: border-box">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+
+      <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+        <div style="max-width: 62ch">
+          <h1 style="margin: 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Money</h1>
+          <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2)">€6,104.37 across 3 accounts. The lowest point in the next 30 days is €318.40 on Dec 28, after rent leaves your current account.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <a href="Accounts.dc.html" class="btn" style="text-decoration: none">Manage accounts</a>
+          <a href="Import.dc.html" class="btn btn-p" style="text-decoration: none">Import a statement</a>
+        </div>
+      </header>
+
+      <section aria-label="Summary" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px">
+        <div class="card">
+          <div style="font: 600 13px Inter; color: var(--muted)">All accounts, in euros</div>
+          <div style="font: 600 25px/1.2 'Space Grotesk'; letter-spacing: -0.025em; margin-top: 6px">€6,104.37</div>
+          <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px">CAD at the ECB rate of Dec 10</div>
+        </div>
+        <div class="card">
+          <div style="font: 600 13px Inter; color: var(--muted)">Committed this month</div>
+          <div style="font: 600 25px/1.2 'Space Grotesk'; letter-spacing: -0.025em; margin-top: 6px">€1,482</div>
+          <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px">9 recurring payments</div>
+        </div>
+        <div class="card">
+          <div style="font: 600 13px Inter; color: var(--muted)">Day to day, estimated</div>
+          <div style="font: 600 25px/1.2 'Space Grotesk'; letter-spacing: -0.025em; margin-top: 6px">€984</div>
+          <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px">Average of the last 3 months</div>
+        </div>
+        <div class="card">
+          <div style="font: 600 13px Inter; color: var(--muted)">Safety buffer</div>
+          <div style="font: 600 25px/1.2 'Space Grotesk'; letter-spacing: -0.025em; margin-top: 6px">€500</div>
+          <div style="font-size: 12.5px; color: var(--warning); margin-top: 4px">Crossed on Dec 28 (projected)</div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-alerts">
+        <h2 id="h-alerts" style="margin: 0 0 6px; font: 600 13px Inter; color: var(--muted)">Needs a look · 3</h2>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap">
+          <span class="pill" style="background: var(--critical-soft); color: var(--critical)">Urgent</span>
+          <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">Aegis Insurance has not been paid this month</div><div style="font-size: 13.5px; color: var(--text-2)">Usually €46.20 around the 5th. Nothing has gone out for 6 days. Current account.</div></div>
+          <button class="btn">Remind me</button><button class="btn btn-g">Dismiss</button>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap">
+          <span class="pill" style="background: var(--warning-soft); color: var(--warning)">Check</span>
+          <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">Streamflix went up from €13.49 to €15.49</div><div style="font-size: 13.5px; color: var(--text-2)">Charged on Dec 3. Monthly since March.</div></div>
+          <button class="btn btn-g">Dismiss</button>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0 0; flex-wrap: wrap">
+          <span class="pill" style="background: var(--warning-soft); color: var(--warning)">Check</span>
+          <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">About 3 days of transactions seem to be missing</div><div style="font-size: 13.5px; color: var(--text-2)">Current account, between Nov 2 and Nov 5. The two statements disagree by €212.06.</div></div>
+          <a href="Import.dc.html" class="btn" style="text-decoration: none">Import the missing period</a><button class="btn btn-g">Dismiss</button>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+        <section class="card" aria-labelledby="h-fc" style="grid-column: span 2">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+            <h2 id="h-fc" style="margin: 0; font: 600 13px Inter; color: var(--muted)">Next 30 days, current account</h2>
+            <div style="display: flex; gap: 4px; background: var(--panel-2); border-radius: 10px; padding: 3px" role="radiogroup" aria-label="Chart or table">
+              <button role="radio" aria-checked="true" class="btn" style="min-height: 28px; border: 0; background: var(--panel)">Chart</button>
+              <button role="radio" aria-checked="false" class="btn btn-g" style="min-height: 28px">Table</button>
+            </div>
+          </div>
+          <div style="font: 600 38px/1.15 'Space Grotesk'; letter-spacing: -0.03em; margin: 10px 0 2px">€2,941.18</div>
+          <div style="font-size: 13.5px; color: var(--text-2)">Today. Lowest: <strong style="color: var(--text)">€318.40 on Dec 28</strong>, after Rent (€1,150.00).</div>
+          <div style="position: relative; margin-top: 14px">
+            <svg viewBox="0 0 700 230" style="width: 100%; height: auto; display: block" role="img" aria-label="Projected balance of the current account over 30 days, falling from €2,941 to a low of €318 on Dec 28, then rising after salary on Dec 31">
+              <g stroke="var(--grid)" stroke-width="1"><line x1="44" y1="20" x2="700" y2="20"/><line x1="44" y1="80" x2="700" y2="80"/><line x1="44" y1="140" x2="700" y2="140"/></g>
+              <line x1="44" y1="200" x2="700" y2="200" stroke="var(--axis)"/>
+              <line x1="44" y1="172" x2="700" y2="172" stroke="var(--warning)" stroke-dasharray="2 4" stroke-width="1.5"/>
+              <text x="696" y="166" text-anchor="end" fill="var(--warning)" font-size="11.5" font-family="Inter">Safety buffer €500</text>
+              <g fill="var(--muted)" font-size="11" font-family="Inter" text-anchor="end"><text x="36" y="24">€3k</text><text x="36" y="84">€2k</text><text x="36" y="144">€1k</text><text x="36" y="204">€0</text></g>
+              <g fill="var(--muted)" font-size="11" font-family="Inter" text-anchor="middle"><text x="60" y="222">Dec 11</text><text x="280" y="222">Dec 18</text><text x="500" y="222">Dec 25</text><text x="680" y="222">Jan 9</text></g>
+              <line x1="60" y1="20" x2="60" y2="200" stroke="var(--axis)"/>
+              <polyline fill="none" stroke="var(--series)" stroke-width="2" stroke-dasharray="6 4" points="60,24 120,32 170,40 200,98 260,108 330,118 400,128 470,136 540,145 560,181 600,187 620,60 680,72"/>
+              <circle cx="560" cy="181" r="4" fill="var(--series)"/>
+              <text x="548" y="196" text-anchor="end" fill="var(--text-2)" font-size="11.5" font-family="Inter">Rent leaves</text>
+              <text x="626" y="52" fill="var(--text-2)" font-size="11.5" font-family="Inter">Salary</text>
+            </svg>
+            <div style="position: absolute; left: 62%; top: 44%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.7)">
+              <div style="color: var(--muted)">Dec 28 · projected</div><div style="font-weight: 600">€318.40</div><div style="color: var(--text-2)">Rent −€1,150.00</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); margin-top: 6px"><span>Dashed: projected from recurring items and average spend</span></div>
+        </section>
+
+        <section class="card" aria-labelledby="h-acc">
+          <h2 id="h-acc" style="margin: 0 0 4px; font: 600 13px Inter; color: var(--muted)">Accounts</h2>
+          <div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line)">
+            <div style="flex: 1; min-width: 0"><div style="font-weight: 600">Current account</div><div style="font-size: 12.5px; color: var(--muted)">Banque Populaire · updated today</div></div>
+            <div style="font-weight: 600; font-variant-numeric: tabular-nums">€2,941.18</div>
+          </div>
+          <div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line)">
+            <div style="flex: 1; min-width: 0"><div style="font-weight: 600">Livret A</div><div style="font-size: 12.5px; color: var(--muted)">Banque Populaire · updated Dec 1</div></div>
+            <div style="font-weight: 600; font-variant-numeric: tabular-nums">€1,820.00</div>
+          </div>
+          <div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line)">
+            <div style="flex: 1; min-width: 0"><div style="font-weight: 600">Chequing</div><div style="font-size: 12.5px; color: var(--muted)">Tangerine · updated Dec 9</div></div>
+            <div style="text-align: right"><div style="font-weight: 600; font-variant-numeric: tabular-nums">CA$1,962.40</div><div style="font-size: 12.5px; color: var(--muted)">≈ €1,343.19</div></div>
+          </div>
+          <div style="padding: 12px 0 0">
+            <div style="display: flex; gap: 12px"><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Visa card</div><div style="font-size: 12.5px; color: var(--muted)">Tangerine · no balance yet</div></div><span class="pill" style="background: var(--hover); color: var(--text-2)">No balance</span></div>
+            <p style="margin: 8px 0; font-size: 13.5px; color: var(--text-2)">The file had transactions but no balance. Add today's balance to see this card in the total.</p>
+            <button class="btn">Add a balance</button>
+          </div>
+        </section>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section class="card" aria-labelledby="h-est">
+          <h2 id="h-est" style="margin: 0 0 12px; font: 600 13px Inter; color: var(--muted)">This month, estimated by category</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13.5px">
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Rent</span><span style="height: 10px; border-radius: 999px; background: var(--series); width: 100%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€1,150</span></div>
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Groceries</span><span style="height: 10px; border-radius: 999px; background: var(--series-soft); width: 38%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€436</span></div>
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Transport</span><span style="height: 10px; border-radius: 999px; background: var(--series-soft); width: 16%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€182</span></div>
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Insurance</span><span style="height: 10px; border-radius: 999px; background: var(--series); width: 12%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€138</span></div>
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Dining</span><span style="height: 10px; border-radius: 999px; background: var(--series-soft); width: 11%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€124</span></div>
+            <div style="display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center"><span>Subscriptions</span><span style="height: 10px; border-radius: 999px; background: var(--series); width: 6%"></span><span style="text-align: right; font-variant-numeric: tabular-nums">€64</span></div>
+          </div>
+          <div style="display: flex; gap: 16px; margin-top: 14px; font-size: 12.5px; color: var(--muted)">
+            <span style="display: inline-flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--series)"></span>Committed</span>
+            <span style="display: inline-flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--series-soft)"></span>Day to day</span>
+            <span>Transfers left out</span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h-rec">
+          <h2 id="h-rec" style="margin: 0 0 4px; font: 600 13px Inter; color: var(--muted)">Recurring</h2>
+          <table class="t">
+            <thead><tr><th scope="col" style="width: 40%">Payee</th><th scope="col" style="width: 22%">Every</th><th scope="col" style="width: 20%">Next</th><th scope="col" style="width: 18%; text-align: right">Amount</th></tr></thead>
+            <tbody>
+              <tr><td style="color: var(--text)">Rent · Foncia</td><td>Month</td><td>Dec 28</td><td style="text-align: right">−€1,150.00</td></tr>
+              <tr><td style="color: var(--text)">Salary · Atelier Nord</td><td>Month</td><td>Dec 31</td><td style="text-align: right; color: var(--good)">+€2,640.00</td></tr>
+              <tr><td style="color: var(--text)">Aegis Insurance</td><td>Month</td><td style="color: var(--critical)">Late</td><td style="text-align: right">−€46.20</td></tr>
+              <tr><td style="color: var(--text)">Streamflix</td><td>Month</td><td>Jan 3</td><td style="text-align: right">−€15.49</td></tr>
+              <tr><td style="color: var(--text)">Navigo pass</td><td>Month</td><td>Jan 2</td><td style="text-align: right">−€86.40</td></tr>
+            </tbody>
+          </table>
+          <a href="#" style="display: inline-block; margin-top: 10px; font-size: 13.5px">All 11 recurring items</a>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="h-tx">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px">
+          <h2 id="h-tx" style="margin: 0; font: 600 13px Inter; color: var(--muted)">Transactions</h2>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <label style="display: flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; min-height: 36px; background: var(--panel-2); color: var(--muted)"><span>Search</span><input aria-label="Search transactions" placeholder="Payee, amount or note" style="background: transparent; border: 0; color: var(--text); font: 400 13.5px Inter; outline: none; width: 170px"></label>
+            <button class="btn">All accounts ▾</button><button class="btn">Any category ▾</button><button class="btn">Last 90 days ▾</button>
+          </div>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="t" style="min-width: 720px">
+            <thead><tr><th scope="col" style="width: 12%">Date</th><th scope="col" style="width: 36%">Payee</th><th scope="col" style="width: 20%">Category</th><th scope="col" style="width: 16%">Account</th><th scope="col" style="width: 16%; text-align: right">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>Dec 10</td><td><div style="color: var(--text)">Monoprix</div><div style="font-size: 12.5px; color: var(--muted)">CB MONOPRIX 0912 PARIS 09/12</div></td><td><button class="btn" style="min-height: 28px; font-size: 12.5px">Groceries ▾</button></td><td>Current</td><td style="text-align: right">−€38.72</td></tr>
+              <tr><td>Dec 9</td><td><div style="color: var(--text)">Card payment</div><div style="font-size: 12.5px; color: var(--muted)">PAIEMENT PAR CARTE X4417 LE COMPTOIR</div></td><td><button class="btn" style="min-height: 28px; font-size: 12.5px; color: var(--muted)">Uncategorised ▾</button></td><td>Current</td><td style="text-align: right">−€24.50</td></tr>
+              <tr><td>Dec 8</td><td><div style="color: var(--text)">Metro grocery</div><div style="font-size: 12.5px; color: var(--muted)">INTERAC PURCHASE METRO #212</div></td><td><button class="btn" style="min-height: 28px; font-size: 12.5px">Groceries ▾</button></td><td>Chequing</td><td style="text-align: right">−CA$64.18</td></tr>
+              <tr><td>Dec 5</td><td><div style="color: var(--text)">Transfer to Livret A</div><div style="font-size: 12.5px; color: var(--muted)">VIR SEPA LIVRET A</div></td><td><button class="btn" style="min-height: 28px; font-size: 12.5px">Transfers ▾</button></td><td>Current</td><td style="text-align: right">−€200.00</td></tr>
+              <tr><td>Dec 3</td><td><div style="color: var(--text)">Streamflix</div><div style="font-size: 12.5px; color: var(--muted)">PRLV SEPA STREAMFLIX EU</div></td><td><button class="btn" style="min-height: 28px; font-size: 12.5px">Subscriptions ▾</button></td><td>Current</td><td style="text-align: right">−€15.49</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13.5px; color: var(--muted); flex-wrap: wrap; gap: 8px">
+          <span>1–25 of 312 · Out €3,018.66 · In €2,712.40</span>
+          <div style="display: flex; gap: 8px"><button class="btn" disabled style="opacity: .5">Previous</button><button class="btn">Next</button></div>
+        </div>
+      </section>
+
+      <div role="status" style="align-self: center; display: flex; gap: 12px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 13.5px">
+        <span>Monoprix is now Groceries, with its 14 past transactions.</span><button class="btn" style="min-height: 30px">Undo</button>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

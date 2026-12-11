@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type CoreEvent, type Status } from '@aide/shared'
-import { CoreError, createCoreClient, resolveEndpoint } from './core'
+import { CoreError, createCoreClient, resolveEndpoint, toQuery } from './core'
 
 const endpoint = { apiBase: 'http://127.0.0.1:4100/', token: 's3cret' }
 
@@ -141,5 +141,69 @@ describe('event subscription', () => {
     vi.advanceTimersByTime(10_000)
     expect(FakeSocket.all).toHaveLength(5)
     expect(states.slice(0, 3)).toEqual(['connecting', 'open', 'closed'])
+  })
+})
+
+describe('money routes', () => {
+  const id = '00000000-0000-4000-8000-000000000001'
+
+  it('writes query strings the core reads: numbers, lists joined by commas, nothing empty', () => {
+    expect(toQuery({})).toBe('')
+    expect(toQuery({ limit: 25, offset: 0, q: '', status: ['open', 'dismissed'], kind: [], uncategorised: true })).toBe(
+      '?limit=25&offset=0&status=open%2Cdismissed&uncategorised=true',
+    )
+  })
+
+  it('builds the paths and bodies of the money calls', async () => {
+    const combined = { currency: 'EUR', rates: null, inMinor: 0, outMinor: 0, convertedCurrencies: [], leftOutCurrencies: [] }
+    const fetch = fakeFetch(200, { items: [], total: 0, limit: 25, offset: 50, totals: [], combined })
+    const client = createCoreClient(endpoint, { fetch })
+    await client.listTransactions({ accountId: id, limit: 25, offset: 50, minAmount: -5000 })
+    expect(fetch.mock.calls[0][0]).toBe(`http://127.0.0.1:4100/v1/transactions?accountId=${id}&limit=25&offset=50&minAmount=-5000`)
+
+    const del = fakeFetch(200, { accountId: id, transactionsDeleted: 4 })
+    await createCoreClient(endpoint, { fetch: del }).deleteAccount(id)
+    expect(del.mock.calls[0][0]).toBe(`http://127.0.0.1:4100/v1/accounts/${id}?confirm=true`)
+    expect(del.mock.calls[0][1]?.method).toBe('DELETE')
+
+    const estimate = fakeFetch(200, {
+      currency: 'EUR',
+      rates: { source: 'ecb', date: '2026-12-11', base: 'EUR', rates: { CAD: '1.5524' } },
+      today: '2026-12-11',
+      incomeMinor: 0,
+      spendMinor: 0,
+      committedMinor: 0,
+      committedCount: 0,
+      dayToDayMinor: 0,
+      averageDays: null,
+      lines: [],
+      accounts: [],
+      leftOut: [],
+    })
+    expect((await createCoreClient(endpoint, { fetch: estimate }).getCombinedEstimate()).rates?.date).toBe('2026-12-11')
+    expect(estimate.mock.calls[0][0]).toBe('http://127.0.0.1:4100/v1/estimate')
+
+    const undo = fakeFetch(400, { error: { code: 'BAD_REQUEST', message: 'x' } })
+    await createCoreClient(endpoint, { fetch: undo }).patchTransaction(id, { category: null }).catch(() => undefined)
+    expect(JSON.parse(String(undo.mock.calls[0][1]?.body))).toEqual({ category: null })
+  })
+
+  it('sends the upload options in their header, percent-encoded', async () => {
+    const fetch = fakeFetch(200, { status: 'needs-input', needs: ['currency'], format: 'qif', accountCandidates: [], dates: null, bankProfileId: null })
+    const result = await createCoreClient(endpoint, { fetch }).uploadImport(new Blob(['!Type:Bank']), { filename: 'relevé.qif' })
+    expect(result.status).toBe('needs-input')
+    const headers = new Headers(fetch.mock.calls[0][1]?.headers)
+    expect(JSON.parse(decodeURIComponent(headers.get('x-aide-import-options') ?? ''))).toEqual({ filename: 'relevé.qif' })
+    expect(headers.get('authorization')).toBe('Bearer s3cret')
+  })
+
+  it('rejects a money answer that does not match its schema', async () => {
+    const fetch = fakeFetch(200, { items: [{ id, name: 'Current' }] })
+    await expect(createCoreClient(endpoint, { fetch }).listAccounts()).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+
+  it('surfaces a refused token on a money call', async () => {
+    const fetch = fakeFetch(401, { error: { code: 'UNAUTHORIZED', message: 'Missing or invalid token' } })
+    await expect(createCoreClient(endpoint, { fetch }).listAlerts({ status: ['open'] })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 })

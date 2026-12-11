@@ -11,8 +11,8 @@ const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
 function runMain(env: Record<string, string>) {
   const child = spawn(process.execPath, ['--import', 'tsx', MAIN], {
     cwd: PACKAGE_DIR,
-    // The default import folder would be the user's ~/Aide/Import.
-    env: { ...process.env, AIDE_IMPORT_DIR: join(tempDir(), 'Import'), ...env },
+    // Never the user's ~/Aide/Import or Downloads folder, and no exchange-rate fetch: tests run offline.
+    env: { ...process.env, AIDE_IMPORT_DIR: join(tempDir(), 'Import'), AIDE_DOWNLOADS_DIR: join(tempDir(), 'Downloads'), AIDE_RATES: 'off', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let output = ''

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accounts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--overlay:0 30px 80px -20px rgba(0,0,0,.7)}
+.t-light{--bg:#f6f6f3;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--overlay:0 30px 80px -24px rgba(11,11,11,.35)}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.in{font:400 14.5px Inter;background:var(--panel-2);color:var(--text);border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;box-sizing:border-box;width:100%}
+.lbl{font:600 13px Inter;color:var(--text-2);display:block;margin-bottom:6px}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; min-height: 100vh; padding: 36px; box-sizing: border-box">
+  <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+      <header>
+        <a href="Main.dc.html" style="font-size: 13.5px; text-decoration: none">← Money</a>
+        <h1 style="margin: 6px 0 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Accounts</h1>
+        <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2); max-width: 62ch">Accounts are created by the files you import. Rename them, give a balance where a file had none, or remove one you no longer use.</p>
+      </header>
+      <section style="background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 6px 20px" aria-label="Accounts">
+        <div style="display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap">
+          <div style="flex: 1 1 240px; min-width: 0"><div style="font-weight: 600">Current account</div><div style="font-size: 13px; color: var(--muted)">Banque Populaire · EUR · ••• 4417 · 312 transactions since Jun 2</div></div>
+          <div style="text-align: right; min-width: 120px"><div style="font-weight: 600; font-variant-numeric: tabular-nums">€2,941.18</div><div style="font-size: 12.5px; color: var(--muted)">From the statement of Dec 10</div></div>
+          <button class="btn btn-g" aria-label="Actions for Current account">•••</button>
+        </div>
+        <div style="display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); margin: 0 -20px; padding-left: 20px; padding-right: 20px">
+          <div style="flex: 1 1 240px; min-width: 0">
+            <label class="lbl" for="rn" style="margin-bottom: 4px">Name</label>
+            <input id="rn" class="in" value="Livret A" style="max-width: 300px">
+            <div style="font-size: 13px; color: var(--muted); margin-top: 4px">Banque Populaire · EUR · ••• 0932. Enter saves, Escape cancels.</div>
+          </div>
+          <div style="text-align: right; min-width: 120px"><div style="font-weight: 600; font-variant-numeric: tabular-nums">€1,820.00</div><div style="font-size: 12.5px; color: var(--muted)">From the statement of Dec 1</div></div>
+          <div style="position: relative">
+            <button class="btn" aria-expanded="true" aria-haspopup="menu">•••</button>
+            <div role="menu" style="position: absolute; right: 0; top: 42px; z-index: 2; width: 220px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: var(--overlay)">
+              <button role="menuitem" class="btn btn-g" style="width: 100%; justify-content: flex-start; color: var(--text)">Rename</button>
+              <button role="menuitem" class="btn btn-g" style="width: 100%; justify-content: flex-start; color: var(--text)">Set today's balance</button>
+              <button role="menuitem" class="btn btn-g" style="width: 100%; justify-content: flex-start; color: var(--text)">Show transactions</button>
+              <div style="height: 1px; background: var(--line); margin: 4px 0"></div>
+              <button role="menuitem" class="btn btn-g" style="width: 100%; justify-content: flex-start; color: var(--critical)">Remove account…</button>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap">
+          <div style="flex: 1 1 240px; min-width: 0"><div style="font-weight: 600">Chequing</div><div style="font-size: 13px; color: var(--muted)">Tangerine · CAD · ••• 2290 · 148 transactions since Jul 14</div></div>
+          <div style="text-align: right; min-width: 120px"><div style="font-weight: 600; font-variant-numeric: tabular-nums">CA$1,962.40</div><div style="font-size: 12.5px; color: var(--muted)">Typed in on Dec 9</div></div>
+          <button class="btn btn-g" aria-label="Actions for Chequing">•••</button>
+        </div>
+        <div style="display: flex; gap: 14px; align-items: center; padding: 14px 0; flex-wrap: wrap">
+          <div style="flex: 1 1 240px; min-width: 0"><div style="font-weight: 600">Visa card</div><div style="font-size: 13px; color: var(--muted)">Tangerine · CAD · credit card · 61 transactions</div></div>
+          <div style="text-align: right; min-width: 120px"><span style="font: 650 11.5px Inter; letter-spacing: .04em; border-radius: 999px; padding: 3px 8px; background: var(--warning-soft); color: var(--warning)">No balance</span></div>
+          <button class="btn btn-p">Add a balance</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-rm" style="background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: var(--overlay); max-width: 560px">
+        <h2 id="h-rm" style="margin: 0; font: 600 17px/1.35 Inter">Remove Livret A?</h2>
+        <p style="margin: 6px 0 14px; color: var(--text-2)">Its 38 transactions, balances and alerts are deleted from Aide. This cannot be undone. Your statement files are not touched, so importing them again brings the account back.</p>
+        <label style="display: flex; gap: 8px; align-items: center; font-size: 14px"><input type="checkbox"> I understand the transactions are deleted</label>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px"><button class="btn btn-g">Keep it</button><button class="btn" style="border-color: var(--critical); color: var(--critical)" disabled>Remove account</button></div>
+      </section>
+      <p style="margin: 0; font-size: 13px; color: var(--muted); max-width: 70ch">Removing an account is the one action with a confirmation, because the core cannot undo it. Renames and balances apply at once with Undo.</p>
+    </div>
+
+    <aside aria-labelledby="h-bal" style="flex: 1 1 340px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: var(--overlay)">
+      <h2 id="h-bal" style="margin: 0; font: 600 17px/1.35 Inter">Balance of Visa card</h2>
+      <p style="margin: 6px 0 16px; color: var(--text-2)">The file had transactions but no balance. Copy the balance from your bank's app; Aide works out every other day from the transactions.</p>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div><label class="lbl" for="amt">Amount owed</label>
+          <div style="display: flex; gap: 8px"><input id="amt" class="in" value="842,15" style="font-variant-numeric: tabular-nums"><span style="align-self: center; color: var(--muted)">CA$</span></div>
+          <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px">On a card, enter what you owe as a positive amount.</div></div>
+        <div><label class="lbl" for="on">At the end of</label><input id="on" class="in" value="Dec 10, 2026"></div>
+        <div style="background: var(--panel-2); border-radius: 12px; padding: 12px; font-size: 13.5px; color: var(--text-2)">With this balance the card counts in your total (≈ −€576.40) and its next payment is forecast from your current account.</div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px"><button class="btn btn-g">Cancel</button><button class="btn btn-p">Save balance</button></div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

@@ -51,12 +51,14 @@ describe('routes and events', () => {
     expect(routePath(ROUTES.bankProfile, { id: 'fr/example-bank' })).toBe('/v1/bank-profiles/fr/example-bank')
     expect(routePath(ROUTES.account, { id: 'a/b c' })).toBe('/v1/accounts/a%2Fb%20c')
     expect(() => routePath(ROUTES.account, {})).toThrow(RangeError)
+    expect(ROUTES.estimate).toBe('/v1/estimate')
   })
 
   it('accept the money events', () => {
     for (const event of [
       { type: 'accounts.changed', accountIds: [ID] },
       { type: 'day.changed', today: '2026-12-10' },
+      { type: 'rates.changed', source: 'ecb', date: '2026-12-11' },
       { type: 'watch.changed', watch: { state: 'off', folders: [], waiting: [] } },
       {
         type: 'import.finished',
@@ -66,5 +68,6 @@ describe('routes and events', () => {
       expect(EventSchema.safeParse(event).success, event.type).toBe(true)
     }
     expect(EventSchema.safeParse({ type: 'accounts.changed', accountIds: ['x'] }).success).toBe(false)
+    expect(EventSchema.safeParse({ type: 'rates.changed', source: 'elsewhere', date: '2026-12-11' }).success).toBe(false)
   })
 })

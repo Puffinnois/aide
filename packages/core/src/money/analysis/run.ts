@@ -24,11 +24,12 @@
 //   ignored. An ignore is an explicit statement about those payments; a merge only says two
 //   names are one payee, so it does not withdraw it.
 //
-// Safety buffer: the setting is an amount in the display currency, and stage 1 has no exchange
-// rates (§7.8 is stage 2). An account in the display currency gets the buffer as it is; an
-// account in another currency gets a buffer of zero, so it is warned only of a projected balance
-// below zero. Reading the figure in the account's currency would be wrong by the exchange rate
-// (250 euros read as 250 yen), and converting it would need a rate fetch.
+// Safety buffer: the setting is an amount in the display currency. An account in the display
+// currency gets the buffer as it is; an account in another currency gets a buffer of zero, so it
+// is warned only of a projected balance below zero. Reading the figure in the account's currency
+// would be wrong by the exchange rate (250 euros read as 250 yen). Converting it with the stored
+// rates (stage 2) is not done either: an alert would then open or resolve with each day's rate,
+// and differ between a machine that fetched rates and one that could not.
 import type { Account, Alert, Forecast, ImportResult, MonthlyEstimate, Recurring, Settings } from '@aide/shared'
 import type { Db } from '../../db/open.js'
 import { planAlerts } from '../alerts/lifecycle.js'
