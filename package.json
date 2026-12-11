@@ -14,6 +14,8 @@
     "dev": "npm run dev -w @aide/shell",
     "dev:web": "npm run dev -w @aide/ui",
     "build": "npm run build -w @aide/shared && npm run build -w @aide/core && npm run build -w @aide/ui && npm run build -w @aide/shell",
+    "dist:dir": "npm run build && npm run dist:dir -w @aide/shell",
+    "dist:win": "npm run build && npm run dist:win -w @aide/shell",
     "typecheck": "npm run build -w @aide/shared && npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "oxlint"
@@ -23,5 +25,8 @@
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.7"
   }
 }

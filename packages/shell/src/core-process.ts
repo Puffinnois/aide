@@ -21,6 +21,18 @@ type CoreMessage =
   | { type: 'ready'; port: number; token: string }
   | { type: 'error'; code: string; message: string }
 
+/**
+ * The shell's environment minus its own AIDE_ variables: the core gets only the ones the shell
+ * sets on purpose, never a stray one from the user's shell.
+ */
+export function inheritedEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith('AIDE_')) env[name] = value
+  }
+  return env
+}
+
 const READY_TIMEOUT_MS = 30_000
 const SHUTDOWN_TIMEOUT_MS = 5_000
 

@@ -37,11 +37,23 @@ These are commitments from the [design spec](docs/specs/2026-12-10-aide-design.m
 
 - **Local first.** All your data lives in one encrypted database on your computer. The only outbound connections will be to your mail server, the model provider you choose (which can be a local model) and any connector you enable.
 - **Encrypted.** The database is encrypted with SQLCipher. Its key is kept by your operating system's keychain, or derived from a passphrase when there is no keychain.
-- **No telemetry.** No analytics, no usage data, no tracking. At most an optional version check.
+- **No telemetry.** No analytics, no usage data, no tracking. Aide makes two requests on its own: the check for a new version (always on, spec §12.1) and, only when your accounts use more than one currency, the European Central Bank's daily exchange rates (§7.8). Neither sends anything about you.
 - **Never moves money.** Aide does not pay bills, make transfers or place trades, and does not log in to bank websites. This is out of scope permanently.
 - **Nothing consequential without approval.** Every outward action goes through an approval queue unless you raise the autonomy level for that specific capability. Actions prompted by the content of an email always need your approval.
 - **Email is untrusted input.** The part of Aide that reads incoming mail has no ability to act.
 - **Works with a file.** Every money feature must work for someone whose only bank integration is importing a statement file.
+
+## Installing on Windows
+
+Aide is not ready for everyday use yet (see [Status](#status)). When a release is published, this is how to install it.
+
+1. Download `Aide-Setup-<version>.exe` from the [Releases](https://github.com/Puffinnois/aide/releases) page.
+2. Open it. The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**. The project does not sign its installer ([design spec](docs/specs/2026-12-10-aide-design.md), §18), so Windows cannot name a publisher.
+3. Keep **Only for me**, the default. Aide installs in your user folder (`%LOCALAPPDATA%\Programs\Aide`) without administrator rights, and adds a Start menu entry and a desktop shortcut.
+
+Your data lives in `%APPDATA%\Aide`: the encrypted database, and the files that tell Aide where its key is. Uninstalling Aide (Settings > Apps > Installed apps) removes the program and its shortcuts and **keeps this folder**, so reinstalling finds your data again. To remove your data too, delete the folder yourself after uninstalling. Imported statements stay in the import folder you chose (`%USERPROFILE%\Aide\Import` by default).
+
+Only Windows (64-bit) has an installer for now. macOS and Linux packages will come later; until then, run Aide from source.
 
 ## Running from source
 
@@ -66,8 +78,22 @@ Other commands:
 | `npm run typecheck` | Type-checks all packages |
 | `npm test` | Runs the unit tests |
 | `npm run lint` | Lints the code |
+| `npm run dist:win` | Builds everything, then the Windows installer in `packages/shell/release/` |
+| `npm run dist:dir` | Builds everything, then an unpacked app for the current system in `packages/shell/release/` |
 
-There are no packaged releases or installers yet.
+### Building the installer
+
+The Windows installer is built with [electron-builder](https://www.electron.build/) from `packages/shell/electron-builder.yml`. Build it on Windows with `npm run dist:win`; from Linux or macOS it needs Wine, so the project builds it on GitHub's Windows runners instead. Every pull request builds it, runs the packaged app's self-test and keeps the installer as a workflow artifact for a week.
+
+The self-test checks a packaged app without touching your data. It starts the core from the package in a new temporary folder, opens an encrypted database, runs the migrations, loads the shipped bank profiles, imports a small invented statement, prints a one-line JSON report, removes the folder, and exits with 0 when every check passed:
+
+```bash
+packages/shell/release/win-unpacked/Aide.exe --self-test=report.json
+packages/shell/release/linux-unpacked/aide --self-test                   # Linux, with a display
+packages/shell/release/linux-unpacked/aide --ozone-platform=headless --self-test   # Linux, without one
+```
+
+A release is made by pushing a tag that matches the version in `package.json` (for example `v0.2.0`). The release workflow tests, builds and self-tests the installer on Windows and leaves a draft release with the installer, its blockmap and `latest.yml`; nothing reaches installed copies until the draft is published.
 
 ![The Money view, running on sample data](docs/money.png)
 

@@ -5,13 +5,14 @@ import { join, resolve } from 'node:path'
 import type { AideBridgeInfo } from '@aide/shared'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { isAutostartEnabled, launchedAtLogin, setAutostart } from './autostart.js'
-import { CoreProcess, CoreStartError, type CoreEndpoint } from './core-process.js'
+import { CoreProcess, CoreStartError, inheritedEnv, type CoreEndpoint } from './core-process.js'
 import { serveOpenImportFolder } from './import-folder.js'
 import { planSecret, rememberPassphraseMode } from './key-store.js'
 import { createMainWindow, serveBridge, showWindow } from './main-window.js'
 import { paths } from './paths.js'
 import { storePort, storedPort } from './port-store.js'
 import { installSecurity, setAppOrigin } from './security.js'
+import { prepareSelfTest, runSelfTest, selfTestRequest } from './self-test.js'
 import { createTray, type AppTray } from './tray.js'
 import { promptForPassphrase } from './unlock-window.js'
 
@@ -23,11 +24,16 @@ const devServerUrl = process.env.AIDE_DEV_SERVER_URL
 const envPassphrase = process.env.AIDE_PASSPHRASE
 delete process.env.AIDE_PASSPHRASE
 
+// The packaged self-test (self-test.ts) runs headless in a temporary folder: no window, no tray,
+// no login item, and none of the user's data.
+const selfTest = selfTestRequest(process.argv)
+const selfTestRoot = selfTest ? prepareSelfTest() : null
+
 // WSLg's Wayland compositor does not show Electron windows; its X server does.
 const onWsl = process.platform === 'linux' && /microsoft/i.test(release())
-if (onWsl && !app.commandLine.hasSwitch('ozone-platform')) app.commandLine.appendSwitch('ozone-platform', 'x11')
+if (!selfTest && onWsl && !app.commandLine.hasSwitch('ozone-platform')) app.commandLine.appendSwitch('ozone-platform', 'x11')
 
-if (process.env.AIDE_DATA_DIR) app.setPath('userData', resolve(process.env.AIDE_DATA_DIR))
+if (!selfTest && process.env.AIDE_DATA_DIR) app.setPath('userData', resolve(process.env.AIDE_DATA_DIR))
 
 let mainWindow: BrowserWindow | null = null
 let core: CoreProcess | null = null
@@ -37,7 +43,14 @@ let quitting = false
 
 const debug = process.env.AIDE_DEBUG ? (message: string) => console.error(`[aide-shell] ${message}`) : () => {}
 
-if (!app.requestSingleInstanceLock()) {
+if (selfTest && selfTestRoot) {
+  // Not the single-instance lock: the self-test may run beside an open Aide, and touches none of its files.
+  app
+    .whenReady()
+    .then(() => runSelfTest(selfTestRoot, selfTest.out))
+    .catch(() => 1)
+    .then((code) => app.exit(code))
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -79,11 +92,13 @@ function appUrl(port: number): string {
 }
 
 function coreEnv(dataDir: string, token: string, secret: Record<string, string>): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !name.startsWith('AIDE_')) env[name] = value
-  }
-  Object.assign(env, secret, { AIDE_DATA_DIR: dataDir, AIDE_TOKEN: token, AIDE_PORT: String(storedPort(dataDir)) })
+  const env = inheritedEnv()
+  Object.assign(env, secret, {
+    AIDE_DATA_DIR: dataDir,
+    AIDE_TOKEN: token,
+    AIDE_PORT: String(storedPort(dataDir)),
+    AIDE_PROFILES_DIR: paths.profilesDir(),
+  })
   // The default import folder (else the core uses ~/Aide/Import): tests point it at a temporary folder.
   if (process.env.AIDE_IMPORT_DIR) env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR
   // What "Also watch Downloads" offers. Set deliberately: the filter above drops AIDE_ variables.
