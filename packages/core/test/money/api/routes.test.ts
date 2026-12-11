@@ -1,9 +1,10 @@
 // Contract tests for the money API: every route's answer is checked against its schema from
 // `shared`, and every route is tried without the token, with a bad request and with an unknown id.
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { request } from 'node:http'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import {
   AccountAnchorsSchema,
   AccountDeletedSchema,
@@ -14,11 +15,13 @@ import {
   BankProfileListSchema,
   BankProfileSchema,
   ErrorSchema,
+  FOLDER_ERROR_CODES,
   EstimateResponseSchema,
   ForecastResponseSchema,
   ImportResultSchema,
   ImportRunPageSchema,
   ImportRunSchema,
+  ImportSettingsSchema,
   ManualBalanceResultSchema,
   MAX_UPLOAD_BYTES,
   MerchantDetachedSchema,
@@ -36,7 +39,7 @@ import {
 } from '@aide/shared'
 import { describe, expect, it } from 'vitest'
 import { unknownCsv } from '../import/helpers.js'
-import { apiCore, sixMonthsOfx, type ApiCore } from './helpers.js'
+import { apiCore, sixMonthsOfx, tempDir, type ApiCore } from './helpers.js'
 
 const fixture = (...parts: string[]) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', '..', 'fixtures', ...parts)))
 const path = (route: string, id: string) => routePath(route, { id })
@@ -558,5 +561,50 @@ describe('watch routes with watching disabled', () => {
     expect(await core.send('POST', ROUTES.watchRetry, undefined, WatchStatusSchema)).toMatchObject({ state: 'off' })
     expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingImport, randomUUID()), {}), 404)).toBe('NOT_FOUND')
     expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingImport, randomUUID()), { currency: 'eur' }), 400)).toBe('BAD_REQUEST')
+  })
+})
+
+describe('import settings', () => {
+  it('refuse each kind of folder with its own code, and a message that names the field, not the path', async () => {
+    const dataDir = tempDir()
+    const core = await apiCore({ dataDir })
+    const base = tempDir()
+    const dir = (...parts: string[]) => {
+      const p = join(base, ...parts)
+      mkdirSync(p, { recursive: true })
+      return p
+    }
+    const file = join(base, 'statement.ofx')
+    writeFileSync(file, 'not a folder')
+    const seen = new Set<string>()
+    const refused = async (patch: Record<string, unknown>, code: (typeof FOLDER_ERROR_CODES)[number], field: string) => {
+      const res = await core.call('PATCH', ROUTES.importSettings, patch)
+      const text = await res.text()
+      expect(res.status, `${code}: ${text}`).toBe(400)
+      const { error } = ErrorSchema.parse(JSON.parse(text))
+      expect(error.code, JSON.stringify(patch)).toBe(code)
+      expect(error.message.startsWith(`${field}: `), error.message).toBe(true)
+      expect(error.message).not.toContain(base)
+      seen.add(code)
+    }
+
+    await refused({ folder: 'Documents/Aide' }, 'FOLDER_NOT_ABSOLUTE', 'folder')
+    await refused({ folder: parse(base).root }, 'FOLDER_IS_ROOT', 'folder')
+    await refused({ folder: homedir() }, 'FOLDER_IS_HOME', 'folder')
+    await refused({ folder: join(dataDir, 'inside') }, 'FOLDER_IS_DATA', 'folder')
+    await refused({ folder: dir('same'), extraFolder: dir('same') }, 'FOLDER_SAME', 'folder')
+    await refused({ folder: file }, 'FOLDER_NOT_A_FOLDER', 'folder')
+    await refused({ folder: join(file, 'below') }, 'FOLDER_CANNOT_CREATE', 'folder')
+    await refused({ extraFolder: join(base, 'never-made') }, 'FOLDER_MISSING', 'extraFolder')
+
+    const importFolder = dir('Import')
+    await core.send('PATCH', ROUTES.importSettings, { folder: importFolder }, ImportSettingsSchema)
+    await refused({ extraFolder: dir('Import', 'sub') }, 'FOLDER_INSIDE_IMPORT', 'extraFolder')
+    await core.send('PATCH', ROUTES.importSettings, { extraFolder: dir('outer', 'extra') }, ImportSettingsSchema)
+    await refused({ folder: join(base, 'outer') }, 'FOLDER_CONTAINS_EXTRA', 'folder')
+
+    expect([...seen].sort()).toEqual([...FOLDER_ERROR_CODES].sort())
+    // A body that does not match the contract is still a plain BAD_REQUEST.
+    expect(await errorCode(await core.call('PATCH', ROUTES.importSettings, { folder: 42 }), 400)).toBe('BAD_REQUEST')
   })
 })

@@ -13,21 +13,21 @@ It is open source and self-hosted: each person runs their own copy with their ow
 
 ## Status
 
-Aide is at **stage 1 of 7**: the foundation and the money core are built. It is not ready for everyday use.
+Aide is at **stage 2 of 7**: the foundation, the money core and the money interface are built. It is not ready for everyday use: email, the model layer and the secretary features are still to come.
 
 What exists today:
 
-- A desktop app (Electron) for Windows, macOS and Linux that opens the interface and keeps running in the tray.
+- A desktop app (Electron) that keeps running in the tray, with a Windows installer that installs for your user without administrator rights and updates itself from this project's GitHub releases (it asks before installing).
 - A core service that the app starts in the background, with an encrypted database and a local API that only the interface can call.
-- The money core, inside that service: import of bank statements (OFX, QFX, CAMT.053, QIF, CSV) from a watched folder or through the API, with no duplicates when exports overlap; merchants and categories; recurring payments, forecast, monthly estimate and alerts. It has no screen yet: it is reachable through the local API only.
-- The interface from the earlier prototype (Today, Inbox, Money, Reminders), in English and French. **It still runs entirely on invented sample data.**
+- **Your money, from statement files.** Import bank statements (OFX, QFX, CAMT.053, QIF, CSV) by dropping them on the window, picking them, or saving them into a watched folder. Aide asks once how to read an unknown CSV, never imports the same transaction twice, and shows your accounts, balances, a 30-day forecast with its lowest point, recurring payments, a monthly estimate by category, alerts (missed, unusual, duplicate or changed payments, low balance) and your transactions. Accounts in several currencies are totalled with the European Central Bank's daily rate.
+- English and French throughout, dark and light themes, a command palette (Ctrl K), and a sample-data mode for exploring without your own files.
 
 What does not exist yet:
 
-- Screens for your own money data. The interface does not show imported statements yet (stage 2), so nothing you see comes from your own data.
-- Connections to real email accounts or banks.
+- Connections to real email accounts or banks. Inbox and Reminders still show invented sample data.
 - Any model (LLM) integration: no recaps, no daily briefing, and the Ask Aide panel answers every question with the same locally computed summary.
 - The approval queue, scheduler, notifications and backups.
+- Installers for macOS and Linux.
 
 The [roadmap](#roadmap) below shows when each part is planned.
 
@@ -107,7 +107,7 @@ Each stage ends with the app runnable and the tests passing. From spec section 1
 |---|---|
 | **0. Foundation** (done) | Repository in packages, licence, CI, Electron shell opening the prototype interface, core service with the encrypted database and API contract, design system |
 | **1. Money core** (done) | Statement import (OFX, QFX, CAMT.053, QIF, CSV), bank profiles, watched folder, deduplication, balances, merchants and categories, all money analysis and alerts |
-| **2. Money interface** | The Money view on real data, import flow, account management, and the Windows installer with in-app updates. Goal: from an empty app to a forecast using only a statement file |
+| **2. Money interface** (done) | The Money view on real data, import flow, account management, and the Windows installer with in-app updates. Goal: from an empty app to a forecast using only a statement file |
 | **3. Email** | IMAP connector (password and OAuth sign-in), sync, rule-based filtering, Inbox on real mail. Outlook and Gmail first |
 | **4. Model layer** | Anthropic and OpenAI-compatible providers (including local models), daily budget and meter, email recaps and importance, merchant categorisation, chat assistant with tools, editable memory |
 | **5. Secretary** | Scheduler, daily briefing, notifications, approval queue, autonomy settings, activity log, reply drafts, setup flow, backups |

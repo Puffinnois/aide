@@ -6,6 +6,7 @@ import {
   ForecastResponseSchema,
   TransactionPageSchema,
 } from '@aide/shared'
+import { i18n } from '../i18n'
 import * as rec from './testdata/recorded'
 import {
   convertedBalance,
@@ -22,6 +23,7 @@ import {
   primaryAccount,
   rangeDates,
   splitAlerts,
+  totalSummary,
   transactionCategoryUndo,
   upcomingPoints,
 } from './moneyModel'
@@ -75,6 +77,35 @@ describe('combined total', () => {
     expect(tx.combined.leftOutCurrencies).toEqual(['CAD'])
     const est = CombinedEstimateResponseSchema.parse(rec.norateEstimate)
     expect(est.leftOut.map((l) => l.reason)).toEqual(['no-rate'])
+  })
+
+  it('says what the total covers, and gives no figure when nothing is counted', () => {
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+    const counted = (n: number) => ({ accountId: id(n), currency: 'EUR', balanceMinor: 100, amountMinor: 100, converted: false })
+    const left = (n: number, reason: 'no-balance' | 'no-rate') => ({ accountId: id(n), currency: 'EUR', reason })
+    const sentence = (lng: 'en' | 'fr', total: Parameters<typeof totalSummary>[0]) => {
+      const t = i18n.getFixedT(lng)
+      return totalSummary(total)
+        .map((p) => t(`money.summary.${p.key}`, { amount: '€1.00', count: p.count }))
+        .join(' ')
+    }
+    // The case from the first Windows install: one account, no balance.
+    const only = { accounts: [], leftOut: [left(1, 'no-balance')] }
+    expect(sentence('en', only)).toBe('No total yet: your account has no balance.')
+    expect(sentence('fr', only)).toBe('Pas encore de total : votre compte n’a pas de solde.')
+    expect(sentence('en', { accounts: [], leftOut: [left(1, 'no-balance'), left(2, 'no-balance')] })).toBe('No total yet: none of your 2 accounts has a balance.')
+    expect(sentence('en', { accounts: [], leftOut: [left(1, 'no-rate'), left(2, 'no-balance')] })).toBe('No total yet: none of your 2 accounts can be counted.')
+
+    const some = { accounts: [counted(1), counted(2)], leftOut: [left(3, 'no-balance')] }
+    expect(sentence('en', some)).toBe('€1.00 across 2 accounts. 1 more account has no balance yet.')
+    expect(sentence('fr', some)).toBe('€1.00 sur 2 comptes. 1 autre compte n’a pas encore de solde.')
+    const mixed = { accounts: [counted(1)], leftOut: [left(2, 'no-balance'), left(3, 'no-balance'), left(4, 'no-rate')] }
+    expect(sentence('en', mixed)).toBe('€1.00 across 1 account. 2 more accounts have no balance yet. 1 more account is not counted: its exchange rate is not fetched yet.')
+    expect(sentence('fr', mixed)).toBe(
+      '€1.00 sur 1 compte. 2 autres comptes n’ont pas encore de solde. 1 autre compte n’est pas compté : son cours de change n’est pas encore récupéré.',
+    )
+    expect(sentence('en', { accounts: [counted(1)], leftOut: [] })).toBe('€1.00 across 1 account.')
+    expect(totalSummary({ accounts: [], leftOut: [] })).toEqual([])
   })
 
   it('reads the converted figure of a foreign account', () => {

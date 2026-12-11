@@ -76,8 +76,44 @@ export const API_ERROR_CODES = {
   /** 413: the body is over its route's limit. */
   TOO_LARGE: 413,
   INTERNAL: 500,
+  // The refusals of PATCH /v1/import-settings, one per reason a folder is refused (FOLDER_ERROR_CODES).
+  /** 400: a folder setting is not an absolute path. */
+  FOLDER_NOT_ABSOLUTE: 400,
+  /** 400: a folder setting is the root of a drive, or a link to one. */
+  FOLDER_IS_ROOT: 400,
+  /** 400: a folder setting is the user's home folder itself. */
+  FOLDER_IS_HOME: 400,
+  /** 400: a folder setting is Aide's data folder, or inside or around it. */
+  FOLDER_IS_DATA: 400,
+  /** 400: the import folder and the second folder are the same folder. */
+  FOLDER_SAME: 400,
+  /** 400: the second folder is inside the import folder. */
+  FOLDER_INSIDE_IMPORT: 400,
+  /** 400: the import folder would contain the second folder. */
+  FOLDER_CONTAINS_EXTRA: 400,
+  /** 400: the path exists and is a file, not a folder. */
+  FOLDER_NOT_A_FOLDER: 400,
+  /** 400: the second folder does not exist (the import folder is created instead). */
+  FOLDER_MISSING: 400,
+  /** 400: the import folder does not exist and could not be created. */
+  FOLDER_CANNOT_CREATE: 400,
 } as const
 export type ApiErrorCode = keyof typeof API_ERROR_CODES
+
+/** The refusals of `PATCH /v1/import-settings`, one per reason a folder is refused. */
+export const FOLDER_ERROR_CODES = [
+  'FOLDER_NOT_ABSOLUTE',
+  'FOLDER_IS_ROOT',
+  'FOLDER_IS_HOME',
+  'FOLDER_IS_DATA',
+  'FOLDER_SAME',
+  'FOLDER_INSIDE_IMPORT',
+  'FOLDER_CONTAINS_EXTRA',
+  'FOLDER_NOT_A_FOLDER',
+  'FOLDER_MISSING',
+  'FOLDER_CANNOT_CREATE',
+] as const satisfies readonly ApiErrorCode[]
+export type FolderErrorCode = (typeof FOLDER_ERROR_CODES)[number]
 
 const AccountIds = z.array(IdSchema)
 

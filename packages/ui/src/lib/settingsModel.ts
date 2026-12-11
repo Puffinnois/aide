@@ -1,7 +1,8 @@
 // The Settings view's checks, without React. The core has the last word on a folder (it checks
 // the file system); these catch what can be told from the text alone, and turn the core's
 // refusal into a sentence the interface can translate.
-import { parseMinor, type ImportSettings } from '@aide/shared'
+import { FOLDER_ERROR_CODES, parseMinor, type FolderErrorCode, type ImportSettings } from '@aide/shared'
+import { CoreError } from './core'
 
 export type FolderProblem =
   | 'empty'
@@ -30,23 +31,25 @@ export function checkFolderInput(text: string): FolderProblem | null {
   return null
 }
 
-// The core's messages (core/src/money/watch/settings.ts), most specific first. They are plain
-// English for a log; only their meaning reaches the screen.
-const CORE_MESSAGES: [RegExp, FolderProblem][] = [
-  [/absolute path/, 'notAbsolute'],
-  [/root of a drive/, 'root'],
-  [/home folder/, 'home'],
-  [/data folder/, 'dataFolder'],
-  [/must differ/, 'same'],
-  [/inside the import folder/, 'insideImport'],
-  [/second folder cannot be inside/, 'containsExtra'],
-  [/not a folder/, 'notFolder'],
-  [/does not exist/, 'missing'],
-  [/cannot be created/, 'cannotCreate'],
-]
+// The core's refusal codes (FOLDER_ERROR_CODES in shared), each with the sentence the interface
+// shows. The core's message is English for a log and is never read.
+const CORE_CODES: Record<FolderErrorCode, FolderProblem> = {
+  FOLDER_NOT_ABSOLUTE: 'notAbsolute',
+  FOLDER_IS_ROOT: 'root',
+  FOLDER_IS_HOME: 'home',
+  FOLDER_IS_DATA: 'dataFolder',
+  FOLDER_SAME: 'same',
+  FOLDER_INSIDE_IMPORT: 'insideImport',
+  FOLDER_CONTAINS_EXTRA: 'containsExtra',
+  FOLDER_NOT_A_FOLDER: 'notFolder',
+  FOLDER_MISSING: 'missing',
+  FOLDER_CANNOT_CREATE: 'cannotCreate',
+}
 
-export function folderProblemFromCore(message: string): FolderProblem {
-  return CORE_MESSAGES.find(([re]) => re.test(message))?.[1] ?? 'unknown'
+/** The problem behind a failed folder change: a refusal code from the core, or 'unknown'. */
+export function folderProblemFromCore(err: unknown): FolderProblem {
+  if (!(err instanceof CoreError)) return 'unknown'
+  return (FOLDER_ERROR_CODES as readonly string[]).includes(err.code) ? CORE_CODES[err.code as FolderErrorCode] : 'unknown'
 }
 
 /**

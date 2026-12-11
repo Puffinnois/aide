@@ -1,19 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Alert, Email, ForecastPoint, Recurring, Reminder, Rules, Txn } from './types'
-import { buildAlerts, buildForecast, detectRecurring, monthlyBudget, type BudgetLine } from './finance'
+// Fills the sample state of ./store from local storage and the sample data.
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { buildAlerts, buildForecast, detectRecurring, monthlyBudget } from './finance'
 import { SAMPLE_BALANCE, sampleTransactions } from './sampleBank'
 import { DEFAULT_RULES, isImportant, sampleEmails } from './sampleMail'
 import { inDays } from './dates'
 import { useSettings } from './settings'
 import { toMajor } from './format'
-
-// Prototype state that has no core API yet. Settings live in ./settings.
-interface Saved {
-  rules: Rules
-  reminders: Reminder[]
-  dismissed: string[]
-  handled: string[]
-}
+import { StoreContext, type ReminderInput, type Saved, type Store } from './store'
 
 const KEY = 'aide.v1'
 
@@ -45,36 +38,6 @@ function load(): Saved {
   return initial
 }
 
-interface ReminderInput {
-  title: string
-  source?: string
-  alertId?: string
-}
-
-interface Store extends Saved {
-  /** Safety buffer in display units, from settings. */
-  buffer: number
-  txns: Txn[]
-  balance: number
-  recurring: Recurring[]
-  forecast: ForecastPoint[]
-  alerts: Alert[]
-  /** Every sample alert, dismissed ones too: the Money view lists those to reopen them. */
-  allAlerts: Alert[]
-  budget: { lines: BudgetLine[]; income: number }
-  emails: Email[]
-  important: Email[]
-  addReminder: (r: ReminderInput, dueInDays: number) => void
-  addReminderOn: (r: ReminderInput, due: string) => void
-  toggleReminder: (id: string) => void
-  removeReminder: (id: string) => void
-  dismissAlert: (id: string) => void
-  restoreAlert: (id: string) => void
-  markHandled: (id: string) => void
-  setRules: (fn: (r: Rules) => Rules) => void
-}
-
-const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Saved>(load)
@@ -89,8 +52,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [s])
 
-  const txns = useMemo(sampleTransactions, [])
-  const emails = useMemo(sampleEmails, [])
+  const txns = useMemo(() => sampleTransactions(), [])
+  const emails = useMemo(() => sampleEmails(), [])
   const balance = SAMPLE_BALANCE
   const recurring = useMemo(() => detectRecurring(txns), [txns])
   const forecast = useMemo(() => buildForecast(txns, recurring, balance), [txns, recurring, balance])
@@ -139,11 +102,5 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [s, buffer, txns, balance, recurring, forecast, alerts, allAlerts, budget, emails, important])
 
-  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
-}
-
-export function useStore(): Store {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useStore outside StoreProvider')
-  return v
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

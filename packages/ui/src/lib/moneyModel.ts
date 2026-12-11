@@ -85,6 +85,32 @@ export function leftOutAccounts(total: CombinedTotal, items: readonly AccountSum
 }
 
 /** Currencies converted for the total, for "CAD at the ECB rate of Dec 11". */
+/** One sentence of Money's summary, as a translation key under `money.summary` and its values. */
+export interface SummaryPart {
+  key: 'total' | 'noneNoBalance' | 'noneCounted' | 'leftNoBalance' | 'leftNoRate'
+  count: number
+}
+
+/**
+ * What the opening sentence says about the combined total: the figure and how many accounts it
+ * covers, then how many are left out and why. With nothing counted there is no figure to give
+ * ("€0.00 across 0 of 1 accounts" said nothing true), only the reason.
+ */
+export function totalSummary(total: Pick<CombinedTotal, 'accounts' | 'leftOut'>): SummaryPart[] {
+  const counted = total.accounts.length
+  const noBalance = total.leftOut.filter((l) => l.reason === 'no-balance').length
+  const noRate = total.leftOut.length - noBalance
+  if (counted === 0) {
+    const count = total.leftOut.length
+    if (count === 0) return []
+    return [{ key: noRate === 0 ? 'noneNoBalance' : 'noneCounted', count }]
+  }
+  const parts: SummaryPart[] = [{ key: 'total', count: counted }]
+  if (noBalance > 0) parts.push({ key: 'leftNoBalance', count: noBalance })
+  if (noRate > 0) parts.push({ key: 'leftNoRate', count: noRate })
+  return parts
+}
+
 export function convertedCurrencies(total: CombinedTotal): string[] {
   return [...new Set(total.accounts.filter((a) => a.converted).map((a) => a.currency))].sort()
 }

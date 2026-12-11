@@ -1,6 +1,6 @@
 # Aide: design spec
 
-Status: accepted 2026-12-10. Stages 0 and 1 are built (§19, §20); everything else is planned. Decisions on the points that were open are in §18.
+Status: accepted 2026-12-10. Stages 0, 1 and 2 are built (§19, §20, §21); everything else is planned. Decisions on the points that were open are in §18.
 
 ## 1. What Aide is
 
@@ -10,7 +10,7 @@ It is open source and self-hosted. Each person runs their own copy with their ow
 
 ## 2. Principles
 
-1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, and the check for a new version of Aide (§12.1).
+1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, the check for a new version of Aide (§12.1), and, only when the user's accounts use more than one currency, the European Central Bank's daily exchange rates (§7.8).
 2. **Code does the maths, the model does the language.** Money analysis is deterministic and uses no LLM. The model interprets text, judges importance, drafts, and answers questions.
 3. **Frugal by design.** The model runs when something new arrives or when the user asks, never on a loop. Every result is stored and never recomputed. A daily budget is enforced and visible.
 4. **Nothing consequential without approval.** Aide never moves money. Every outward action goes through an approval queue unless the user has raised the autonomy level for that specific capability.
@@ -176,7 +176,7 @@ Each alert has a lifecycle (open, dismissed, resolved) and resolves itself when 
 
 ### 7.8 Currencies
 
-Each account keeps its own currency. Analysis runs per account. A combined total in a display currency uses a daily rate fetched from a free public source, with the rate date shown.
+Each account keeps its own currency. Analysis runs per account. A combined total in a display currency uses the European Central Bank's daily reference rates, fetched at most once a day and only when an account's currency differs from the display currency, with the rate date shown (§21).
 
 ## 8. Email
 
@@ -375,7 +375,7 @@ Requested by the owner on 2026-12-11: an installed copy updates itself, so a new
 | Supply chain | Lockfile, dependency review in CI, few dependencies in core |
 | Lost data | Daily encrypted backups; export of everything to JSON and CSV |
 
-No telemetry and no analytics. The only automatic request is the update check of §12.1, which is always on.
+No telemetry and no analytics. Aide makes two requests on its own: the update check of §12.1, which is always on, and the daily exchange-rate fetch of §7.8, made only when an account's currency differs from the display currency. Neither sends anything about the user.
 
 ## 14. Interface
 
@@ -405,6 +405,7 @@ No telemetry and no analytics. The only automatic request is the update check of
 
 These apply to each new screen, feature and revision, in every stage.
 
+- **Tokens.** "Tokens only" is defined precisely in the design system's README, section "Tokens and literal sizes", and enforced by `packages/ui/src/styles/tokens.test.ts` (§21).
 - **Current libraries.** Each stage starts by checking the interface stack (Electron, React, Vite and the interface libraries) against the latest stable releases and upgrading. Dependabot proposes updates weekly in between.
 - **Design system first.** A new pattern is added to the design system with Claude Design, then built. Code uses tokens only: no literal colours, sizes or radii.
 - **Accessible primitives.** Dialogs, menus, popovers, comboboxes and tooltips are built on a maintained headless component library chosen in stage 2, not written by hand.
@@ -572,3 +573,48 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks, is in 
   - The "update ready" indicator goes through the design system first, like any interface change (§14.3).
   - At the end of the stage the orchestrator installs the built installer on the Windows machine itself and checks: install without admin rights, first launch, tray, the OS keychain, start at login and the watched folder (the stage 0 items not yet verified), then an update from one test version to the next, then an uninstall that keeps the data folder.
   - Test builds made for the update check have their own app id, executable name, product name and data folder, so they can never replace or read a real install.
+
+## 21. Stage 2 as built
+
+Completed 2026-12-11. The stage plan, with each task's acceptance checks and the orchestrator's review notes, is in `docs/plans/stage-2-money-interface.md`; the approved screens are in `design/screens/stage-2/`.
+
+**Built**
+
+- The interface on the design system's tokens (`packages/ui/src/styles/tokens.css`, checked against `tokens.json` by a test that also refuses literal colours and repeated sizes), Space Grotesk bundled, gradients removed. Accessible primitives on **React Aria Components** (the headless library §14.3 asked for), data through **TanStack Query** refreshed by the core's WebSocket events, one place for core errors, and a command palette on Ctrl/Cmd K.
+- Money on real data: summary, combined total, alerts with undo, a 30-day forecast per account with a table alternative, accounts, the monthly estimate across accounts, recurring payments, transactions with filters and paging, category and merchant changes with undo. Sample data goes through the same views, turned into the API's shapes by an adapter.
+- Import by drop, file picker or watched folder: the column check for an unknown CSV, the questions a file can ask (which account, currency, date order), the result with skipped rows, and files waiting in the import folder. Every stage 1 fixture goes through it.
+- First launch shows an empty state with sample data as a choice; Accounts (rename with undo, typed-in balance, removal with confirmation), Today's money parts, and a Settings view (import folder, Downloads, display currency, safety buffer, language, theme), which also closes the §19 phone-width gaps.
+- Core: the European Central Bank's daily rates (§7.8) and a combined total and estimate in the display currency; the fields the screens need; default account names flagged so the interface labels them by type and number ending; a code for each refusal of an import folder.
+- The Windows installer (§12.1): NSIS, per user without admin rights, data kept on uninstall, a packaged self-test run in CI on Windows, and a release workflow that turns a version tag into a draft release. In-app updates from the GitHub releases, verified against `latest.yml`, installed only on "Update and restart" after the core has stopped. Update-test builds with an identity of their own, checked against the real build by a script, and a CI workflow that makes them.
+- The design system gained size, motion and avatar tokens, a scrim colour, half spacing steps, a `large` text style and fourteen component entries for the new patterns.
+
+**Differences from the plan**
+
+- **A second automatic request.** The exchange-rate fetch goes to the ECB, at most once per local day (an hour after a failure), only when an account's currency differs from the display currency, never inside a request. §2, §7.8 and §13 are amended. It can be switched off for test runs (`AIDE_RATES=off`); core tests refuse any request off the loopback address.
+- **Arithmetic for conversion** is in `shared` with BigInt: one division, rounded half away from zero; no floating point touches an amount. The safety buffer is still checked only for accounts in the display currency.
+- **"Tokens only" is narrower than §14.3's wording.** Colours, radii, shadows, motion, type sizes, spacing and recurring component sizes are tokens; hairlines, breakpoints (CSS cannot use custom properties in media queries) and one-off layout dimensions may stay literal. The rule is in the design system README.
+- **The "update ready" indicator, the command palette and the other new patterns** were drawn on the stage's screens first and added to the design system after they were built, in task 9. The published Claude artifact of the design system has not been updated yet.
+- **Updates run only in the packaged Windows app.** The check is at launch and every four hours, with a backoff from 30 minutes to four hours after failures, and stops once an update is ready. The interface only ever sees "none", "ready" or "installing". Nothing is relaxed for unsigned builds: the sha512 is always checked, and the publisher check applies only to signed builds, which write a publisher into `app-update.yml`.
+- **The default import folder is `~/<app name>/Import`**, set by the shell, so an update-test build never watches the real folder. It is part of a build's identity, with the data folder, the updater cache and the feed.
+- **Argon2 is loaded only for a passphrase.** Its Windows binary needs the Visual C++ runtime, which a clean machine may lack; the keychain path starts without it.
+- **The packaged build** is configured in `packages/shell` (the app package), passes the installed Electron version to electron-builder, and overrides `tar` to version 8 because electron-builder 26 depends on a `tar` 7 with high-severity advisories.
+- **Hono stays on version 4**: `@hono/node-ws` does not yet accept Hono 5, which also needs Node 22.12.
+
+**Verified on Windows** (2026-12-11, Windows 11, results in `docs/reference/windows-install-check.md`), with the update-test builds: install without admin rights, shortcuts and a per-user uninstall entry, first launch on the keychain path with an encrypted database, the window and tray behaviour, the watched folder, and an update from 0.1.1 to 0.1.2 found, downloaded, verified and installed on "Update and restart" with the data kept.
+
+**Not verified**
+
+- The tray menu, start at login and uninstalling on the real machine (left to the owner), SmartScreen, and the installer's own pages.
+- A release made from a version tag, and an update of the real Aide from GitHub.
+- The Electron end-to-end tests on the development machine (no virtual display); they run in CI on Linux.
+- macOS and Linux packages (later, §12.1).
+
+**Carried forward**
+
+- No route previews an edited CSV profile, so totals after a column change are counted at import; the column check has no bank-name field and does not offer the core's profile suggestions.
+- The uninstaller leaves `%LOCALAPPDATA%\aide-updater`.
+- `app.setAppUserModelId` is not set (needed for notifications, stage 5).
+- The interface bundle is about 1.08 MB (322 kB gzipped); it loads from disk.
+- Negative amounts use the hyphen-minus `Intl` produces in English; the screens draw a true minus.
+- Programs started from a Claude desktop session on Windows run inside its MSIX container, with their AppData writes redirected; start an app under test from the Start menu.
+

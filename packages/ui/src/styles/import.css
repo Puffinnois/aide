@@ -20,46 +20,46 @@
 
 /* column check */
 .import-facts {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin-bottom: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin-bottom: var(--space-3-5);
   font: var(--type-small); color: var(--text-2);
 }
 .import-facts strong { color: var(--text); font-weight: 600; }
-.import-fact-check, .import-fact-choice { display: inline-flex; align-items: center; gap: 6px; }
+.import-fact-check, .import-fact-choice { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .import-facts .pill, .import-col-name .pill { margin: 0; }
 .import-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .import-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .import-table {
   width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0;
-  font: var(--type-caption); font-size: 13px; color: var(--text-2);
+  font: var(--type-caption); font-size: var(--type-card-heading-size); color: var(--text-2);
 }
-.import-table th { text-align: left; padding: var(--space-2) 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-weight: 400; min-width: 120px; }
-.import-table td { padding: var(--space-2) 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.import-table th { text-align: left; padding: var(--space-2) var(--space-2-5); border-bottom: 1px solid var(--line); vertical-align: top; font-weight: 400; min-width: 120px; }
+.import-table td { padding: var(--space-2) var(--space-2-5); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .import-table tbody tr:last-child td { border-bottom: 0; }
 .import-table tr.is-skipped td { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
 .import-role { display: flex; width: 100%; }
 .import-role .ui-select-button { width: 100%; font-weight: 500; }
-.import-col-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--space-1); color: var(--muted); font-weight: 500; }
+.import-col-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); margin-top: var(--space-1); color: var(--muted); font-weight: 500; }
 .import-question { margin-top: var(--space-4); }
 .import-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); }
-.import-foot .caption { font-size: 13px; max-width: 62ch; }
+.import-foot .caption { font-size: var(--type-card-heading-size); max-width: 62ch; }
 .import-foot .import-actions { margin-left: auto; }
 
 /* questions */
 .import-need + .import-need { margin-top: var(--space-5); }
 .import-need-title { font: var(--type-body-strong); margin: 0; }
-.import-need .ui-dialog-description { margin-top: 6px; margin-bottom: var(--space-4); }
-.follows-on { color: var(--good); font-size: 12.5px; }
+.import-need .ui-dialog-description { margin-top: var(--space-1-5); margin-bottom: var(--space-4); }
+.follows-on { color: var(--good); font-size: var(--type-caption-size); }
 
 /* result */
 .import-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .import-count { background: var(--panel-2); border-radius: var(--radius-lg); padding: var(--space-3); min-width: 0; }
 .import-count-value { font: var(--type-figure-sm); letter-spacing: var(--type-figure-sm-tracking); }
-.import-count-label { font-size: 13px; color: var(--text-2); }
+.import-count-label { font-size: var(--type-card-heading-size); color: var(--text-2); }
 .import-note { margin-top: var(--space-3); }
-.import-skipped { margin-top: 14px; color: var(--text-2); font: var(--type-small); }
+.import-skipped { margin-top: var(--space-3-5); color: var(--text-2); font: var(--type-small); }
 .import-skipped summary { cursor: pointer; border-radius: var(--radius-sm); width: fit-content; }
 .import-skipped summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.import-skipped p { margin-top: 6px; }
+.import-skipped p { margin-top: var(--space-1-5); }
 
 /* ---------- waiting files, on Money ---------- */
 .waiting-card { padding: var(--space-5) var(--space-6); }
@@ -69,7 +69,7 @@
 .waiting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .waiting-row:last-child { padding-bottom: 0; }
 .waiting-text { flex: 1 1 280px; min-width: 0; }
-.waiting-detail { font-size: 13px; color: var(--text-2); }
+.waiting-detail { font-size: var(--type-card-heading-size); color: var(--text-2); }
 .waiting-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* ---------- Money's header and the palette ---------- */

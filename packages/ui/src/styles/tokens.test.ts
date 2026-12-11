@@ -31,6 +31,9 @@ interface TokensJson {
   shadow: { tokens: Themed[] }
   spacing: { tokens: Plain[] }
   radius: { tokens: Plain[] }
+  size: { tokens: Plain[] }
+  motion: { tokens: Plain[] }
+  avatar: { tokens: Plain[] }
   type: { families: Record<string, string>; groups: { family: string; styles: TypeStyle[] }[] }
 }
 
@@ -71,6 +74,23 @@ describe('tokens.css', () => {
     }
     for (const t of [...tokensJson.spacing.tokens, ...tokensJson.radius.tokens]) expect(shared.get(`--${t.name}`), t.name).toBe(t.value)
   })
+
+  it('has the sizes, motion and avatar fills of tokens.json', () => {
+    for (const t of [...tokensJson.size.tokens, ...tokensJson.motion.tokens, ...tokensJson.avatar.tokens]) {
+      expect(shared.get(`--${t.name}`), t.name).toBe(t.value)
+    }
+  })
+
+  it('declares no variable that tokens.json lacks', () => {
+    const known = new Set<string>([
+      ...[...tokensJson.color.tokens, ...tokensJson.shadow.tokens].map((t) => `--${t.name}`),
+      ...[...tokensJson.spacing.tokens, ...tokensJson.radius.tokens, ...tokensJson.size.tokens, ...tokensJson.motion.tokens, ...tokensJson.avatar.tokens].map((t) => `--${t.name}`),
+      ...Object.keys(tokensJson.type.families).map((name) => `--font-${name}`),
+      ...tokensJson.type.groups.flatMap((g) => g.styles.flatMap((s) => [`--type-${s.name}`, `--type-${s.name}-size`, `--type-${s.name}-tracking`])),
+    ])
+    const declared = [...dark.keys(), ...light.keys(), ...shared.keys()]
+    expect(declared.filter((name) => !known.has(name))).toEqual([])
+  })
 })
 
 // Hex (#abc, #aabbcc, #aabbccdd) and colour functions. Not matched: `#` in ids or URLs followed by
@@ -106,5 +126,24 @@ describe('literal colours', () => {
     for (const s of ['#main', 'href="#top"', 'var(--accent)', 'color-mix(in srgb, var(--accent) 50%, transparent)']) {
       expect(s.match(LITERAL_COLOUR), s).toBeNull()
     }
+  })
+})
+
+// The sizes the design system names (README, "Tokens and literal sizes"): control heights, the
+// sidebar and content widths. Hairlines, breakpoints and one-off layout values may stay literal.
+const NAMED_SIZE = /\b(?:min-)?height:\s*(?:36|30|24)px|\b(?:236|1180)px/g
+
+describe('literal sizes', () => {
+  it('do not repeat a size token in the style sheets', () => {
+    const found: string[] = []
+    for (const file of files(src)) {
+      if (!file.endsWith('.css') || file === join(here, 'tokens.css')) continue
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          for (const m of line.matchAll(NAMED_SIZE)) found.push(`${relative(src, file)}:${i + 1}: ${m[0]}`)
+        })
+    }
+    expect(found).toEqual([])
   })
 })

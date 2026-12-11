@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { ArrowRight, BellPlus, Check, Mail } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
-import type { Alert } from '@aide/shared'
+import type { TFunction } from 'i18next'
+import type { Alert, CombinedTotal } from '@aide/shared'
 import '../styles/money.css'
 import { useStore } from '../lib/store'
 import { useSettings } from '../lib/settings'
@@ -10,7 +11,7 @@ import { useClock } from '../lib/clock'
 import { useImporter } from '../lib/importer'
 import { useMoneyMode } from '../lib/moneyMode'
 import { useMoneyAccounts, useMoneyAlerts, useMoneyForecast, useMoneyRecurring, useMoneySource } from '../lib/moneyData'
-import { bufferCrossing, convertedCurrencies, forecastBlock, primaryAccount, upcomingPoints } from '../lib/moneyModel'
+import { bufferCrossing, convertedCurrencies, forecastBlock, primaryAccount, totalSummary, upcomingPoints } from '../lib/moneyModel'
 import { attentionAlerts, comingUp, openAlertCount } from '../lib/todayModel'
 import { moneyAlertText, oneStop } from '../i18n/moneyAlerts'
 import type { Go } from '../lib/navigation'
@@ -134,7 +135,12 @@ function TodayView({ go, openEmail }: Props) {
             </SkeletonGroup>
           ) : (
             <>
-              <div className="hero-number">{f.minor(accounts.data.total.amountMinor, accounts.data.total.currency)}</div>
+              {accounts.data.total.accounts.length > 0 ? (
+                <div className="hero-number">{f.minor(accounts.data.total.amountMinor, accounts.data.total.currency)}</div>
+              ) : (
+                // Nothing counted: a figure of 0.00 would read as a real balance.
+                <p className="no-total">{noTotalSentence(accounts.data.total, t)}</p>
+              )}
               <div className="stat-sub">
                 {[
                   t('today.accounts', { count: accounts.data.items.length }),
@@ -255,4 +261,11 @@ function StartPrompt() {
       </div>
     </div>
   )
+}
+
+/** Today's line when no account counts towards the total (no balance, or no rate yet). */
+function noTotalSentence(total: CombinedTotal, t: TFunction): string {
+  return totalSummary(total)
+    .flatMap((p) => (p.key === 'noneNoBalance' || p.key === 'noneCounted' ? [t(`money.summary.${p.key}`, { count: p.count })] : []))
+    .join(' ')
 }

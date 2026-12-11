@@ -2,15 +2,11 @@
 // local copy in sync; without one (browser preview) localStorage is the only
 // store. The copy is cached either way so the theme and language are right on
 // the first frame. The connection itself is in ./connection.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, SettingsSchema, type Settings, type SettingsPatch } from '@aide/shared'
+import { SettingsCtx, type SettingsContext } from './settings'
 import { useCore, useCoreEvent } from './coreContext'
 import { i18n } from '../i18n'
-
-interface SettingsContext {
-  settings: Settings
-  update: (patch: SettingsPatch) => void
-}
 
 const KEY = 'aide.settings'
 const PATCH_DELAY = 300
@@ -37,7 +33,6 @@ function useSystemDark(): boolean {
   return dark
 }
 
-const Ctx = createContext<SettingsContext | null>(null)
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(loadCached)
@@ -131,11 +126,5 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [settings, client, problems])
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useSettings(): SettingsContext {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useSettings outside SettingsProvider')
-  return v
+  return <SettingsCtx.Provider value={value}>{children}</SettingsCtx.Provider>
 }

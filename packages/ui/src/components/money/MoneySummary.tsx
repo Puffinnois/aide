@@ -4,7 +4,7 @@ import type { AccountList, AccountSummary, AlertList, CombinedEstimateResponse, 
 import { useFormat } from '../../lib/format'
 import { useSettings } from '../../lib/settings'
 import type { Loadable } from '../../lib/moneyData'
-import { averagePeriod, bufferCrossing, convertedCurrencies, lowestCause } from '../../lib/moneyModel'
+import { averagePeriod, bufferCrossing, convertedCurrencies, lowestCause, totalSummary } from '../../lib/moneyModel'
 import { useImporter } from '../../lib/importer'
 import { Button } from '../ui/Button'
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton'
@@ -35,12 +35,7 @@ export function MoneySummary({ sample, accounts, estimate, alerts, primary, prim
   if (list) {
     const total = list.total
     const amount = f.minor(total.amountMinor, total.currency)
-    const counted = total.accounts.length
-    const parts: string[] = [
-      counted === list.items.length
-        ? t('money.summary.total', { amount, count: counted })
-        : t('money.summary.partial', { amount, counted, count: list.items.length }),
-    ]
+    const parts: string[] = totalSummary(total).map((p) => t(`money.summary.${p.key}`, { amount, count: p.count }))
     if (fc?.lowest && primary) {
       const cause = lowestCause(fc)
       const values = { amount: f.minor(fc.lowest.balanceMinor, fc.currency), date: f.date(fc.lowest.date), account: primary.name }
@@ -61,7 +56,7 @@ export function MoneySummary({ sample, accounts, estimate, alerts, primary, prim
             {t('money.title')}
             {sample && <span className="pill sample-pill">{t('money.sample')}</span>}
           </h1>
-          {sentence ? (
+          {sentence !== null ? (
             <p className="lede">{sentence}</p>
           ) : (
             <div className="lede">
@@ -94,7 +89,7 @@ export function MoneySummary({ sample, accounts, estimate, alerts, primary, prim
         <Tile
           className="wide-only"
           label={t('money.tiles.total', { currency: list?.total.currency ?? settings.displayCurrency })}
-          value={list ? f.minor(list.total.amountMinor, list.total.currency) : null}
+          value={list ? (list.total.accounts.length > 0 ? f.minor(list.total.amountMinor, list.total.currency) : t('money.tiles.noTotal')) : null}
           sub={
             list
               ? list.total.leftOut.length > 0

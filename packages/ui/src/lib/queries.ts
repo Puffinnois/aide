@@ -63,7 +63,7 @@ export function useEstimate(accountId: string | undefined) {
   })
 }
 
-/** "Committed this month" and "day to day" across accounts, in the display currency. */
+/** "Committed each month" and "day to day" across accounts, in the display currency. */
 export function useCombinedEstimate() {
   const { client, enabled } = useClient()
   return useQuery({ queryKey: moneyKeys.combinedEstimate(), queryFn: () => need(client).getCombinedEstimate(), enabled })

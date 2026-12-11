@@ -9,7 +9,6 @@ import { useCore, type Connection } from '../lib/coreContext'
 import { useImporter } from '../lib/importer'
 import { useImportSettings, usePatchImportSettings } from '../lib/queries'
 import { useMoneyMode } from '../lib/moneyMode'
-import { CoreError } from '../lib/core'
 import { minorToDecimal } from '../lib/format'
 import { checkFolderInput, currencyChoices, downloadsSwitch, folderProblemFromCore, parseBuffer, type FolderProblem } from '../lib/settingsModel'
 import type { Intent } from '../lib/navigation'
@@ -100,7 +99,7 @@ function FolderRow({ settings, startEditing }: { settings: ImportSettings; start
           undo: () => void patch.mutateAsync({ folder: before }).catch(() => undefined),
         })
       },
-      (err: unknown) => setProblem(err instanceof CoreError && err.code === 'BAD_REQUEST' ? folderProblemFromCore(err.message) : 'unknown'),
+      (err: unknown) => setProblem(folderProblemFromCore(err)),
     )
   }
 
@@ -227,7 +226,7 @@ function DownloadsRow({ settings }: { settings: ImportSettings }) {
             setFailed(null)
             patch
               .mutateAsync({ extraFolder: on ? settings.downloadsFolder : null })
-              .catch((err: unknown) => setFailed(err instanceof CoreError && err.code === 'BAD_REQUEST' ? folderProblemFromCore(err.message) : 'unknown'))
+              .catch((err: unknown) => setFailed(folderProblemFromCore(err)))
           }}
         >
           {sw.on ? t('settings.on') : t('settings.off')}

@@ -31,7 +31,6 @@
   --axis: #383835;
   --shadow-card: inset 0 1px 0 rgba(255,255,255,0.03), 0 12px 32px -18px rgba(0,0,0,0.8);
   --shadow-overlay: 0 30px 80px -20px rgba(0,0,0,0.7);
-  /* Not in tokens.json yet: added here for stage 2, to be added to the design system (task 9). */
   --scrim: rgba(0,0,0,0.5);
 }
 
@@ -79,6 +78,9 @@
   --type-title: 600 17px/1.35 var(--font-sans);
   --type-title-size: 17px;
   --type-title-tracking: -0.01em;
+  --type-large: 400 16px/1.4 var(--font-sans);
+  --type-large-size: 16px;
+  --type-large-tracking: normal;
   --type-lede: 400 15.5px/1.5 var(--font-sans);
   --type-lede-size: 15.5px;
   --type-lede-tracking: normal;
@@ -106,6 +108,11 @@
   --space-4: 16px;
   --space-5: 18px;
   --space-6: 20px;
+  --space-1-5: 6px;
+  --space-2-5: 10px;
+  --space-3-5: 14px;
+  --space-7: 24px;
+  --space-8: 28px;
   --space-9: 36px;
   --radius-sm: 8px;
   --radius-md: 10px;
@@ -113,11 +120,23 @@
   --radius-xl: 16px;
   --radius-2xl: 20px;
   --radius-pill: 999px;
+  /* Sizes: control heights, recurring component dimensions, chart text, narrow-width display sizes. */
+  --size-control: 36px;
+  --size-control-sm: 30px;
+  --size-control-xs: 24px;
+  --size-icon-tile: 34px;
+  --size-sidebar: 236px;
+  --size-content: 1180px;
+  --size-content-narrow: 760px;
+  --size-chart-text: 11px;
+  --size-display-narrow: 27px;
+  --size-figure-narrow: 30px;
+  --size-figure-sm-narrow: 22px;
   /* Motion: hover and press, then panels and views entering (at most 300ms, none under reduced motion). */
   --motion-fast: 150ms;
   --motion-panel: 300ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Sender avatars: one fill per name hash, white initials at 4.5:1 or more. Not in tokens.json yet. */
+  /* Sender avatars: one fill per name hash, white initials at 4.5:1 or more. */
   --avatar-ink: #ffffff;
   --avatar-1: #713333;
   --avatar-2: #716133;

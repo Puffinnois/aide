@@ -1,5 +1,7 @@
+import { FOLDER_ERROR_CODES, type FolderErrorCode } from '@aide/shared'
 import { describe, expect, it } from 'vitest'
-import { checkFolderInput, currencyChoices, downloadsSwitch, folderProblemFromCore, isAbsolutePath, parseBuffer } from './settingsModel'
+import { CoreError } from './core'
+import { checkFolderInput, currencyChoices, downloadsSwitch, folderProblemFromCore, isAbsolutePath, parseBuffer, type FolderProblem } from './settingsModel'
 
 describe('import folder field', () => {
   it('takes absolute paths of every desktop system and refuses the rest before asking the core', () => {
@@ -10,19 +12,24 @@ describe('import folder field', () => {
     expect(checkFolderInput(' /home/you/Statements ')).toBeNull()
   })
 
-  it('turns each refusal the core words into a problem the interface translates', () => {
-    const f = 'folder'
-    expect(folderProblemFromCore(`${f}: must be an absolute path`)).toBe('notAbsolute')
-    expect(folderProblemFromCore(`${f}: cannot be the root of a drive`)).toBe('root')
-    expect(folderProblemFromCore(`${f}: cannot be the home folder itself`)).toBe('home')
-    expect(folderProblemFromCore(`${f}: cannot be Aide's data folder, or a folder inside or around it`)).toBe('dataFolder')
-    expect(folderProblemFromCore(`${f}: the import folder and the second folder must differ`)).toBe('same')
-    expect(folderProblemFromCore('extraFolder: cannot be inside the import folder')).toBe('insideImport')
-    expect(folderProblemFromCore(`${f}: the second folder cannot be inside it`)).toBe('containsExtra')
-    expect(folderProblemFromCore(`${f}: is not a folder`)).toBe('notFolder')
-    expect(folderProblemFromCore('extraFolder: does not exist')).toBe('missing')
-    expect(folderProblemFromCore(`${f}: cannot be created`)).toBe('cannotCreate')
-    expect(folderProblemFromCore('Nothing to change')).toBe('unknown')
+  it('turns each refusal code of the core into a problem the interface translates, whatever the message', () => {
+    const expected: Record<FolderErrorCode, FolderProblem> = {
+      FOLDER_NOT_ABSOLUTE: 'notAbsolute',
+      FOLDER_IS_ROOT: 'root',
+      FOLDER_IS_HOME: 'home',
+      FOLDER_IS_DATA: 'dataFolder',
+      FOLDER_SAME: 'same',
+      FOLDER_INSIDE_IMPORT: 'insideImport',
+      FOLDER_CONTAINS_EXTRA: 'containsExtra',
+      FOLDER_NOT_A_FOLDER: 'notFolder',
+      FOLDER_MISSING: 'missing',
+      FOLDER_CANNOT_CREATE: 'cannotCreate',
+    }
+    for (const code of FOLDER_ERROR_CODES) expect(folderProblemFromCore(new CoreError(code, 'Ce message ne compte pas')), code).toBe(expected[code])
+    // Other failures, including a contract error or a message that reads like a refusal, are unknown.
+    expect(folderProblemFromCore(new CoreError('BAD_REQUEST', 'folder: must be an absolute path'))).toBe('unknown')
+    expect(folderProblemFromCore(new CoreError('NETWORK', 'offline'))).toBe('unknown')
+    expect(folderProblemFromCore(new Error('FOLDER_IS_ROOT'))).toBe('unknown')
   })
 })
 
