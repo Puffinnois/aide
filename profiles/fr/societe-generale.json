@@ -1,0 +1,17 @@
+{
+  "name": "Société Générale",
+  "institution": "Société Générale",
+  "country": "FR",
+  "status": "unverified",
+  "source": "Commonly described layout of the Société Générale CSV export: a preamble line with the account number written as an Excel formula, then Date de l'opération;Libellé;Détail de l'écriture;Montant de l'opération;Devise, in Windows-1252 (the encoding is detected). The detail column repeats the label with more information, so it alone is the description.",
+  "header": ["Date de l'opération", "Libellé", "Détail de l'écriture", "Montant de l'opération", "Devise"],
+  "profile": {
+    "version": 1,
+    "delimiter": ";",
+    "hasHeader": true,
+    "dateFormat": "DD/MM/YYYY",
+    "decimalSeparator": ",",
+    "columns": { "date": "Date de l'opération", "description": ["Détail de l'écriture"], "currency": "Devise" },
+    "amount": { "kind": "signed", "column": "Montant de l'opération", "expenses": "negative" }
+  }
+}

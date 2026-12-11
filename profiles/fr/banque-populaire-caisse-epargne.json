@@ -1,0 +1,23 @@
+{
+  "name": "Banque Populaire / Caisse d'Épargne",
+  "institution": "BPCE (Banque Populaire, Caisse d'Épargne)",
+  "country": "FR",
+  "status": "verified",
+  "source": "The CSV export shared by Banque Populaire and Caisse d'Épargne (groupe BPCE), derived from three independent anonymised exports published by open-source projects (two Banque Populaire, one Caisse d'Épargne), which all read with no warning. A fourth published sample with the same header uses decimal points and empty references and looks hand-edited, so it was not taken as evidence. Debits carry a minus sign, credits sometimes a plus sign; days and months may be written without a leading zero; Reference was unique within every sample. The description is the operation label plus the complementary information; the simplified label repeats part of the operation label.",
+  "header": ["Date de comptabilisation", "Libelle simplifie", "Libelle operation", "Reference", "Informations complementaires", "Type operation", "Categorie", "Sous categorie", "Debit", "Credit", "Date operation", "Date de valeur", "Pointage operation"],
+  "profile": {
+    "version": 1,
+    "delimiter": ";",
+    "hasHeader": true,
+    "dateFormat": "DD/MM/YYYY",
+    "decimalSeparator": ",",
+    "columns": {
+      "date": "Date de comptabilisation",
+      "description": ["Libelle operation", "Informations complementaires"],
+      "id": "Reference"
+    },
+    "amount": { "kind": "debit-credit", "debit": "Debit", "credit": "Credit" },
+    "currency": "EUR",
+    "accountType": "checking"
+  }
+}

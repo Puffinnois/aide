@@ -1,0 +1,4 @@
+Date de comptabilisation;Libelle simplifie;Libelle operation;Reference;Informations complementaires;Type operation;Categorie;Sous categorie;Debit;Credit;Date operation;Date de valeur;Pointage operation
+30/11/2026;FOURNISSEUR FICTIF;PRLV SEPA FOURNISSEUR FICTIF;AB12CD3;ECH/301126 ID EMETTEUR/FR00ZZZ000000;Prelevement;Logement;Energie;-64,10;;30/11/2026;30/11/2026;0
+28/11/2026;EMPLOYEUR EXEMPLE;VIR SEPA EMPLOYEUR EXEMPLE;0XY98ZT;SALAIRE NOVEMBRE;Virement recu;Revenus;Salaires;;+2150,00;28/11/2026;28/11/2026;0
+3/11/2026;CB BOULANGERIE;CB BOULANGERIE FICTIVE 021126;KL45MN6;021126 CB****0000;Carte bancaire;Alimentation;Boulangerie;-4,20;;2/11/2026;3/11/2026;0

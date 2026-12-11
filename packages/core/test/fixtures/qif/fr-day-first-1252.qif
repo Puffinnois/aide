@@ -1,0 +1,45 @@
+!Option:AutoSwitch
+!Account
+NCompte courant fictif
+TBank
+^
+NCarte fictive
+TCCard
+^
+!Clear:AutoSwitch
+!Account
+NCompte courant fictif
+TBank
+^
+!Type:Bank
+D25/11/2026
+T-1 234,56
+PLoyer Propriétaire Fictif
+MLoyer novembre
+^
+D03/11/2026
+T-65,99
+PÉlectricité Fictive
+^
+D05.11.2026
+T2.150,00
+PSociété Exemple
+MSalaire
+^
+!Account
+NCarte fictive
+TCCard
+^
+!Type:CCard
+D14/11/2026
+T-23,40
+PBoulangerie Fictive
+^
+!Type:Invst
+D15/11/2026
+NBuy
+YFonds Fictif
+I10,00
+Q5
+T50,00
+^

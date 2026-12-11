@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
@@ -25,10 +25,13 @@ const overrides = {
 console.log(`core: ${useRealCore ? 'real' : 'fake fixture'}; interface: ${uiDir}`)
 
 const dataDir = mkdtempSync(join(tmpdir(), 'aide-e2e-'))
+// The real core watches an import folder, by default ~/Aide/Import: never the developer's own.
+const importDir = join(dataDir, 'Import')
+const homeAideBefore = existsSync(join(homedir(), 'Aide'))
 const PASSPHRASE = 'correct horse battery'
 
 async function launch(extraEnv = {}) {
-  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, AIDE_DEBUG: '1', ...extraEnv }
+  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, AIDE_IMPORT_DIR: importDir, AIDE_DEBUG: '1', ...extraEnv }
   delete env.AIDE_DEV_SERVER_URL
   if (!('AIDE_PASSPHRASE' in extraEnv)) delete env.AIDE_PASSPHRASE
   const app = await electron.launch({ args: [shellDir], cwd: shellDir, env, timeout: 60_000 })
@@ -220,6 +223,10 @@ try {
     for (const file of ['keystore.json', 'window-state.json']) {
       assert.ok(!readFileSync(join(dataDir, file), 'utf8').includes(PASSPHRASE), `${file} holds no passphrase`)
     }
+  })
+  await step('the import folder is the temporary one, not ~/Aide/Import', async () => {
+    if (useRealCore) assert.ok(existsSync(importDir), 'the core created the import folder it was given')
+    if (!homeAideBefore) assert.ok(!existsSync(join(homedir(), 'Aide')), 'nothing was created in the home folder')
   })
   console.log('e2e passed')
 } finally {

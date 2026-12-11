@@ -1,0 +1,5 @@
+Transaction date,Transaction,Name,Memo,Amount
+11/1/2026,DEBIT,Streamflix Example,Purchase,-16.99
+11/3/2026,CREDIT,EFT Deposit from EMPLOYER EXAMPLE,Payroll,2100
+11/14/2026,DEBIT,INTERAC e-Transfer To: JANE EXAMPLE,Rent share,-450.00
+11/20/2026,OTHER,Interest Paid,,0.12

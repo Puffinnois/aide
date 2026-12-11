@@ -1,0 +1,18 @@
+{
+  "name": "Tangerine",
+  "institution": "Tangerine",
+  "country": "CA",
+  "status": "unverified",
+  "source": "Commonly described layout of the Tangerine CSV download: Transaction date (M/D/YYYY), Transaction (DEBIT, CREDIT or OTHER), Name, Memo, Amount (signed).",
+  "header": ["Transaction date", "Transaction", "Name", "Memo", "Amount"],
+  "profile": {
+    "version": 1,
+    "delimiter": ",",
+    "hasHeader": true,
+    "dateFormat": "M/D/YYYY",
+    "decimalSeparator": ".",
+    "columns": { "date": "Transaction date", "description": ["Name", "Memo"] },
+    "amount": { "kind": "signed", "column": "Amount", "expenses": "negative" },
+    "currency": "CAD"
+  }
+}

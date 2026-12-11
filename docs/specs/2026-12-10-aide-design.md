@@ -1,6 +1,6 @@
 # Aide: design spec
 
-Status: accepted 2026-12-10. Stage 0 is built (§19); everything else is planned. Decisions on the points that were open are in §18.
+Status: accepted 2026-12-10. Stages 0 and 1 are built (§19, §20); everything else is planned. Decisions on the points that were open are in §18.
 
 ## 1. What Aide is
 
@@ -143,7 +143,7 @@ A profile tells the importer how to read one bank's CSV: delimiter, encoding, he
 
 Users will re-export overlapping periods, so imports must be idempotent.
 
-- With a bank-supplied id (OFX `FITID`), that id is the identity.
+- With a bank-supplied id (OFX `FITID`), that id is the identity, as long as the bank keeps it unique and stable. Real exports do not always: see §20 for the matching that was built.
 - Without one, the fingerprint is account, date, amount, normalised description, and the occurrence index among identical rows that day. The index keeps two genuine identical payments on one day distinct.
 - An import reports new, already known and conflicting rows.
 
@@ -507,3 +507,50 @@ Completed 2026-12-10. What exists, and where it differs from the sections above.
 - Phone-width gaps for the interface pass in stage 2: preferences are unreachable, the add-reminder field is squeezed, and chart labels can collide.
 - The interface still uses the prototype's styles. Adopting the design system's tokens (including the display typeface and the removal of gradients) is part of stage 2.
 
+## 20. Stage 1 as built
+
+Completed 2026-12-11. The stage plan, with each task's acceptance checks, is in `docs/plans/stage-1-money-core.md`. Stage 1 is core only: the interface still runs on sample data until stage 2.
+
+**Built**
+
+- Parsers for OFX 1.x and 2.x, QFX, QIF, CAMT.053 and CSV. They take bytes and return data, never throw, and refuse a file over 16 MiB. XML is read by a small reader written for the purpose, which refuses any document type or entity declaration.
+- Bank profiles (§7.3) as plain JSON in `profiles/`, seven shipped: four French, three Canadian. Inference proposes a profile for an unknown CSV with a confidence per field. Only an exact header match imports without confirmation.
+- Merchants and categories (§7.6 steps 1 to 3): normalisation of French and Canadian bank wording, a built-in table of about 335 rules, user corrections that always win, merge and undo.
+- Import with deduplication, balance anchors and gap detection (§7.4, §7.5).
+- All the analysis of §7.7, as pure functions, with a biweekly cadence added. Alerts have a lifecycle (open, dismissed, resolved) and resolve themselves.
+- The API for all of it, events on the WebSocket, and the watched folder (§7.1 item 1), on by default at `~/Aide/Import`.
+- An acceptance test per country: invented multi-month exports in real layouts, dropped into the watched folder of a running core.
+
+**Differences from the plan**
+
+- **A bank id is not always an identity (§7.4).** Banque Populaire reuses ids for different transactions and gives the export day's rows temporary ids; Caisse d'Épargne gives every row the same id. Matching therefore runs in four passes: bank id when it is unique and consistent; exact content with an occurrence index; same day and amount with different wording, across formats or for export-day rows; and up to three days apart under the same conditions. A row whose id is known but whose date, amount and wording all differ is imported with a warning, not reported as a conflict.
+- **The fingerprint uses the folded raw description**, not the merchant key, so improving the merchant normaliser never duplicates old rows.
+- **Accounts across formats.** A CSV carries no account number. When a numbered statement arrives and an un-numbered account of that currency exists, the statement joins it if at least five rows, and 80 % of the overlapping rows, agree. Otherwise the user is asked once.
+- **OFX available balance is ignored.** It includes holds and credit limits and does not reconcile with transactions. A CAMT opening balance is stored as the previous day's closing balance.
+- **Alert identity.** A missed payment is identified by the series' last payment; low balance and stale data are one alert per account for as long as the episode lasts. This keeps a dismissal attached to the problem the user saw. A dismissed alert reopens only if it becomes more severe.
+- **Missed payments are judged at the account's last data date**, not today. An account with no fresh data raises a stale alert, not a list of missed payments.
+- **No forecast without a known balance, and none for a credit card.** The response says why, so the interface can ask for a balance.
+- **The safety buffer applies only to accounts in the display currency.** Others are warned below zero. Currency conversion (§7.8) moves to stage 2 with the view that shows it, because the rate fetch adds a network destination.
+- **Files that need an answer wait.** A file whose account, currency, date order or profile only the user can give stays in the folder and is listed by the API. Nothing is written for it.
+- **The watcher only touches statements.** Other files in the import folder are never moved and never read beyond the first 64 KiB.
+- **Twice-monthly pay** is stored as two monthly series; there is no cadence for it.
+
+**Not verified**
+
+- Exports downloaded by the user from their own French and Canadian banks. Real data cannot be committed, so the acceptance tests use invented data in real layouts. During the stage, about 75 public sample files (anonymised exports from French and Canadian banks among them) were run through the parsers, the importer and the analysis outside the repository; four overlapping Banque Populaire exports import to the same 179 transactions in any order.
+- Six of the seven shipped profiles. Only the Banque Populaire / Caisse d'Épargne profile was checked against real exports. No real export was found for Desjardins, TD, Tangerine or Scotiabank.
+- The watched folder on Windows and macOS, beyond what CI runs. The cross-device move and the retry on a busy file are tested with injected failures only.
+- The model-assisted steps (CSV mapping fallback, categorising unknown merchants): stage 4. The built-in rules categorised about 45 % of the transactions in the French and Canadian samples.
+
+**Carried forward**
+
+- A payment from a chequing account to the user's own credit card is not recognised as a transfer. It is left out of the forecast and the monthly estimate.
+- The duplicate and unfamiliar-payment floors (10 and 100 major units) are the same in every currency.
+- A bank that regenerates ids for booked rows will produce duplicates. Two identical same-day payments split across two exports can merge in a narrow case.
+- QIF dates in Quicken's years-since-1900 form, and QIF files that begin with comment lines, are refused.
+- A CSV preamble balance ("Solde au …") is not read as an anchor; only a balance column is.
+- Truncated merchant names from fixed-width bank labels; direct debits whose memo is free text keep that text in the merchant name.
+- Changing the merchant normaliser after a release needs the old keys kept as aliases.
+- Packaging must copy `profiles/` into the app's resources and pass its path to the core.
+- A per-transaction category cannot be withdrawn once set. There is no undo for deleting an account; the API asks for an explicit confirmation flag instead.
+- For stage 2: the import flow (profile confirmation, the questions a waiting file asks), a setting for the import folder, renaming of imported accounts and merchants, and a typed-in balance prompt for accounts without one.

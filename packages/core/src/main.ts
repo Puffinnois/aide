@@ -28,6 +28,9 @@ function optionsFromEnv(env: NodeJS.ProcessEnv): CoreOptions {
     ...(env.AIDE_TOKEN !== undefined && { token: env.AIDE_TOKEN }),
     ...(env.AIDE_UI_DIR !== undefined && { uiDir: env.AIDE_UI_DIR }),
     ...(devOrigins !== undefined && { devOrigins }),
+    // The default import folder (else ~/Aide/Import) and the shipped profiles (else the repository's).
+    ...(env.AIDE_IMPORT_DIR !== undefined && { importFolder: env.AIDE_IMPORT_DIR }),
+    ...(env.AIDE_PROFILES_DIR !== undefined && { profilesDir: env.AIDE_PROFILES_DIR }),
   }
 }
 

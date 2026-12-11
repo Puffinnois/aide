@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<c:Document xmlns:c="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <c:BkToCstmrStmt>
+    <c:GrpHdr><c:MsgId>FICT-MSG-0008</c:MsgId><c:CreDtTm>2026-12-02T05:00:00+01:00</c:CreDtTm></c:GrpHdr>
+    <c:Stmt>
+      <c:Id>FICT-STMT-0008</c:Id>
+      <c:Acct>
+        <c:Id><c:IBAN>DE97999999990000012345</c:IBAN></c:Id>
+        <c:Ccy>EUR</c:Ccy>
+        <c:Svcr><c:FinInstnId><c:BICFI>FICTDEFFXXX</c:BICFI></c:FinInstnId></c:Svcr>
+      </c:Acct>
+      <c:Bal>
+        <c:Tp><c:CdOrPrtry><c:Cd>PRCD</c:Cd></c:CdOrPrtry></c:Tp>
+        <c:Amt Ccy="EUR">200.00</c:Amt>
+        <c:CdtDbtInd>CRDT</c:CdtDbtInd>
+        <c:Dt><c:DtTm>2026-11-30T23:59:59+01:00</c:DtTm></c:Dt>
+      </c:Bal>
+      <c:Bal>
+        <c:Tp><c:CdOrPrtry><c:Cd>CLBD</c:Cd></c:CdOrPrtry></c:Tp>
+        <c:Amt Ccy="EUR">155.10</c:Amt>
+        <c:CdtDbtInd>CRDT</c:CdtDbtInd>
+        <c:Dt><c:Dt>2026-12-01</c:Dt></c:Dt>
+      </c:Bal>
+      <c:Ntry>
+        <c:NtryRef>1</c:NtryRef>
+        <c:Amt Ccy="EUR">44.90</c:Amt>
+        <c:CdtDbtInd>DBIT</c:CdtDbtInd>
+        <c:Sts><c:Cd>BOOK</c:Cd></c:Sts>
+        <c:BookgDt><c:DtTm>2026-12-01T10:30:00+01:00</c:DtTm></c:BookgDt>
+        <c:AcctSvcrRef>FICT-DE-0001</c:AcctSvcrRef>
+        <c:NtryDtls>
+          <c:TxDtls>
+            <c:RltdPties><c:Cdtr><c:Pty><c:Nm>Stadtwerke Beispiel</c:Nm></c:Pty></c:Cdtr></c:RltdPties>
+            <c:RmtInf><c:Ustrd>Abschlag Dezember</c:Ustrd></c:RmtInf>
+          </c:TxDtls>
+        </c:NtryDtls>
+      </c:Ntry>
+      <c:Ntry>
+        <c:Amt Ccy="USD">10.00</c:Amt>
+        <c:CdtDbtInd>DBIT</c:CdtDbtInd>
+        <c:Sts><c:Cd>BOOK</c:Cd></c:Sts>
+        <c:BookgDt><c:Dt>2026-12-01</c:Dt></c:BookgDt>
+        <c:AcctSvcrRef>FICT-DE-0002</c:AcctSvcrRef>
+      </c:Ntry>
+    </c:Stmt>
+  </c:BkToCstmrStmt>
+</c:Document>

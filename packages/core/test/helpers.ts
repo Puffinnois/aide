@@ -21,8 +21,18 @@ export function randomKey(): string {
   return randomBytes(32).toString('hex')
 }
 
+/**
+ * A core on a fresh data folder, with its import folder in a temporary folder too (never the
+ * user's ~/Aide/Import) and its log silenced.
+ */
 export async function startTestCore(options: Partial<CoreOptions> = {}): Promise<CoreHandle & { base: string }> {
-  const core = await startCore({ dataDir: options.dataDir ?? tempDir(), dbKey: randomKey(), ...options })
+  const core = await startCore({
+    dataDir: options.dataDir ?? tempDir(),
+    dbKey: randomKey(),
+    importFolder: join(tempDir(), 'Import'),
+    log: () => {},
+    ...options,
+  })
   cleanups.push(() => core.close())
   return { ...core, base: `http://127.0.0.1:${core.port}` }
 }

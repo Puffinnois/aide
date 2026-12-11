@@ -1,0 +1,33 @@
+﻿!Type:Bank
+D11/01'26
+T1,000.00
+CX
+POpening Balance
+L[Checking]
+^
+D11/15'26
+T-1,234.56
+N1043
+PFictional Landlord LLC
+MNovember rent
+LHousing:Rent
+^
+D11/ 3'26
+T2,500.00
+PExample Corp Payroll
+LSalary
+^
+D11/28/2026
+U-45.50
+T-45.50
+PGrocery Example
+SFood
+$-30.00
+SHousehold
+$-15.50
+^
+D 1/ 5'27
+T-9.99
+PStreamflix Example
+MStreamflix Example monthly
+^

@@ -1,5 +1,6 @@
 // Runs the real process entry as a child of the current runtime (Electron-as-Node under `npm test`).
 import { spawn } from 'node:child_process'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { randomKey, tempDir } from './helpers.js'
@@ -10,7 +11,8 @@ const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
 function runMain(env: Record<string, string>) {
   const child = spawn(process.execPath, ['--import', 'tsx', MAIN], {
     cwd: PACKAGE_DIR,
-    env: { ...process.env, ...env },
+    // The default import folder would be the user's ~/Aide/Import.
+    env: { ...process.env, AIDE_IMPORT_DIR: join(tempDir(), 'Import'), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let output = ''

@@ -1,0 +1,20 @@
+{
+  "name": "Crédit Agricole",
+  "institution": "Crédit Agricole",
+  "country": "FR",
+  "status": "unverified",
+  "source": "Commonly described layout of the CSV export from the Crédit Agricole regional banks' website: a few preamble lines (holder, account, balance, period), then Date;Libellé;Débit euros;Crédit euros; in Windows-1252 (newer exports are UTF-8; the encoding is detected), newest first, descriptions sometimes on several lines.",
+  "header": ["Date", "Libellé", "Débit euros", "Crédit euros"],
+  "profile": {
+    "version": 1,
+    "delimiter": ";",
+    "hasHeader": true,
+    "dateFormat": "DD/MM/YYYY",
+    "decimalSeparator": ",",
+    "columns": { "date": "Date", "description": ["Libellé"] },
+    "amount": { "kind": "debit-credit", "debit": "Débit euros", "credit": "Crédit euros" },
+    "currency": "EUR",
+    "accountLabel": "Compte de Dépôt",
+    "accountType": "checking"
+  }
+}
