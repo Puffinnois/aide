@@ -18,7 +18,7 @@ import {
   type WaitingView,
 } from '../../lib/importFlow'
 import { moneyKeys, useImportSettings, useWatch } from '../../lib/queries'
-import { showToast } from '../ui/toast'
+import { showToast } from '../ui/toastStore'
 import { DropTarget } from './DropTarget'
 import { ImportDialog, type ImportFlow } from './ImportDialog'
 

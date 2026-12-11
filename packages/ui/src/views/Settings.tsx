@@ -19,7 +19,7 @@ import { Segmented } from '../components/ui/Segmented'
 import { Select } from '../components/ui/Select'
 import { Skeleton, SkeletonGroup } from '../components/ui/Skeleton'
 import { Switch } from '../components/ui/Switch'
-import { showToast } from '../components/ui/toast'
+import { showToast } from '../components/ui/toastStore'
 
 /**
  * Settings (design: stage-2/Extras.dc.html, "Settings · Importing"): the import folders, then how

@@ -7,7 +7,7 @@ import {
   UNSTABLE_ToastContent as ToastContentSlot,
   UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components'
-import { toastQueue } from './toast'
+import { toastQueue } from './toastStore'
 import { Button } from './Button'
 
 /** Where toasts appear: bottom centre, above the Ask button. Mount once, in the app shell. */

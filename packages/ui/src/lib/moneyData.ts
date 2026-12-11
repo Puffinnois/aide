@@ -47,7 +47,7 @@ import { EMPTY_OVERLAY, type SampleBank, type SampleOverlay } from './sampleMone
 import { merchantCategoryUndo, transactionCategoryUndo } from './moneyModel'
 import { withAccountLabels } from './accountLabel'
 import { useStore } from './store'
-import { showToast } from '../components/ui/toast'
+import { showToast } from '../components/ui/toastStore'
 
 /** A part of the view's data: its value once known, and whether it is still coming or failed. */
 export interface Loadable<T> {
