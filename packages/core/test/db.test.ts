@@ -43,12 +43,24 @@ describe('database', () => {
 })
 
 describe('migrations', () => {
-  it('applies 001 and is idempotent on restart', () => {
+  it('applies every migration and is idempotent on restart', () => {
     const file = join(tempDir(), 'aide.db')
     const k = key()
     const first = openDatabase(file, k)
     expect(migrate(first)).toBe(MIGRATIONS.length)
-    expect(tables(first)).toEqual(['schema_migrations', 'settings'])
+    expect(tables(first)).toEqual([
+      'accounts',
+      'alerts',
+      'balance_anchors',
+      'bank_profiles',
+      'import_runs',
+      'merchant_aliases',
+      'merchants',
+      'recurring',
+      'schema_migrations',
+      'settings',
+      'transactions',
+    ])
     first.close()
 
     const second = openDatabase(file, k)
@@ -60,8 +72,8 @@ describe('migrations', () => {
   it('applies a later migration on top of an existing database', () => {
     const db = openDatabase(join(tempDir(), 'aide.db'), key())
     migrate(db)
-    const next: Migration = { version: 2, name: 'extra', sql: 'CREATE TABLE extra (id INTEGER PRIMARY KEY)' }
-    expect(migrate(db, [...MIGRATIONS, next])).toBe(2)
+    const next: Migration = { version: MIGRATIONS.length + 1, name: 'extra', sql: 'CREATE TABLE extra (id INTEGER PRIMARY KEY)' }
+    expect(migrate(db, [...MIGRATIONS, next])).toBe(MIGRATIONS.length + 1)
     expect(tables(db)).toContain('extra')
     db.close()
   })
@@ -70,8 +82,8 @@ describe('migrations', () => {
     const db = openDatabase(join(tempDir(), 'aide.db'), key())
     const broken: Migration[] = [
       ...MIGRATIONS,
-      { version: 2, name: 'ok', sql: 'CREATE TABLE ok (id INTEGER)' },
-      { version: 3, name: 'broken', sql: 'CREATE TABLE nope (' },
+      { version: MIGRATIONS.length + 1, name: 'ok', sql: 'CREATE TABLE ok (id INTEGER)' },
+      { version: MIGRATIONS.length + 2, name: 'broken', sql: 'CREATE TABLE nope (' },
     ]
     expect(() => migrate(db, broken)).toThrow()
     expect(tables(db)).toEqual(['schema_migrations'])
@@ -80,7 +92,7 @@ describe('migrations', () => {
 
   it('refuses a database newer than the build', () => {
     const db = openDatabase(join(tempDir(), 'aide.db'), key())
-    migrate(db, [...MIGRATIONS, { version: 2, name: 'future', sql: 'SELECT 1' }])
+    migrate(db, [...MIGRATIONS, { version: MIGRATIONS.length + 1, name: 'future', sql: 'SELECT 1' }])
     expect(() => migrate(db)).toThrow(expect.objectContaining({ code: 'SCHEMA_TOO_NEW' }))
     db.close()
   })

@@ -20,12 +20,12 @@ One repository with npm workspaces (spec section 5.1):
 | Package | What it is for |
 |---|---|
 | `packages/shared` | Types, the API contract between core and interface (zod schemas), date and money helpers |
-| `packages/core` | The background service: encrypted database, migrations, and the local HTTP and WebSocket API. Connectors, import, analysis, triage, the agent and the scheduler are added here in later stages |
+| `packages/core` | The background service: encrypted database, migrations, the local HTTP and WebSocket API, and the money core (statement parsers, import, merchants, analysis, alerts, watched folder). Email, triage, the agent and the scheduler are added here in later stages |
 | `packages/ui` | The React interface, built with Vite. It still runs on the prototype's sample data |
 | `packages/shell` | The Electron app: window, tray, start at login, notifications, keychain. It starts the core and loads the interface |
 | `packages/connectors-*` | Optional connector plugins, one package each. None exist yet (stage 6) |
 
-Other folders: `docs/` holds the spec and screenshots, `design/` holds the design system (tokens and component references) that the interface follows.
+Other folders: `profiles/` holds the bank profiles shipped with the app, `docs/` holds the spec, the stage plans and screenshots, `design/` holds the design system (tokens and component references) that the interface follows.
 
 ## Setting up
 
@@ -81,10 +81,10 @@ CI runs the same checks, plus a build and the unit tests on Linux, Windows and m
 
 Contributions are accepted under the project's licence, the GNU Affero General Public License v3.0 or later (see [LICENSE](LICENSE)).
 
-## Contributing bank profiles and connectors (not yet available)
+## Contributing bank profiles and connectors
 
-These are planned and described here so you know what to expect. Neither can be contributed yet, because the code that would use them does not exist.
+Bank profiles can be contributed now. Connector plugins are planned and described here so you know what to expect.
 
-**Bank profiles (stage 1).** A bank profile tells the importer how to read one bank's CSV export: delimiter, encoding, header row, which column holds what, date format, decimal separator and sign convention (spec section 7.3). Profiles will be plain JSON files in a `profiles/` folder, organised by country and bank, and shipped with the app. Once the importer exists, contributing a profile for your bank will be one of the easiest and most useful contributions. A profile must never contain real transactions; any sample file submitted with it must be invented or fully anonymised.
+**Bank profiles.** A bank profile tells the importer how to read one bank's CSV export: delimiter, encoding, header row, which column holds what, date format, decimal separator and sign convention (spec section 7.3). Profiles are plain JSON files in `profiles/`, organised by country and bank, and shipped with the app. [profiles/README.md](profiles/README.md) explains the format and how to add or verify one. Most shipped profiles are marked `unverified`: checking one against your own bank's export, or adding your bank, is one of the easiest and most useful contributions. A profile must never contain real transactions; any sample file submitted with it must be invented or fully anonymised.
 
 **Connector plugins (stage 6).** Bank aggregators, and later other email and model providers, will be optional npm packages named `packages/connectors-*` (spec section 15). A bank connector implements a small interface (`setup`, `listAccounts`, `fetch`) and returns raw transactions; normalisation, deduplication and analysis are the same as for an imported file. Plugins receive only a narrow context (secret storage scoped to the plugin, an HTTP client, a logger) and never get database access. The interface will be finalised in stage 6; please do not build against the draft in the spec yet.

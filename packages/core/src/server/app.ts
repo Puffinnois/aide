@@ -4,19 +4,32 @@ import { createNodeWebSocket } from '@hono/node-ws'
 import {
   API_PREFIX,
   AUTH_SCHEME,
+  IMPORT_OPTIONS_HEADER,
+  MAX_JSON_BODY_BYTES,
+  MAX_UPLOAD_BYTES,
   ROUTES,
   SettingsPatchSchema,
-  type ApiError,
+  SettingsSchema,
+  StatusSchema,
   type CoreEvent,
   type Status,
 } from '@aide/shared'
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { WSContext } from 'hono/ws'
+import type { MoneyService } from '../money/service.js'
+import type { WatchController } from '../money/watch/controller.js'
 import type { SettingsStore } from '../settings.js'
 import { tokensEqual } from './auth.js'
+import { apiError, createReply, readJson } from './http.js'
+import { accountRoutes } from './routes/accounts.js'
+import { analysisRoutes } from './routes/analysis.js'
+import { bankProfileRoutes } from './routes/bank-profiles.js'
+import { importRoutes } from './routes/imports.js'
+import { merchantRoutes } from './routes/merchants.js'
+import { transactionRoutes } from './routes/transactions.js'
+import { watchRoutes } from './routes/watch.js'
 
 export interface AppDeps {
   token: string
@@ -26,17 +39,37 @@ export interface AppDeps {
   port: () => number
   devOrigins: readonly string[]
   uiDir?: string
+  money: MoneyService
+  watch: WatchController
+  log: (line: string) => void
 }
 
-export function createApp(deps: AppDeps) {
+export interface Broadcaster {
+  broadcast(event: CoreEvent): void
+}
+
+/** Sends to every connected client. Created before the app, so the services can emit from the start. */
+export function createBroadcaster(): Broadcaster & { clients: Set<WSContext> } {
+  const clients = new Set<WSContext>()
+  return {
+    clients,
+    broadcast(event) {
+      const data = JSON.stringify(event)
+      for (const ws of clients) {
+        try {
+          ws.send(data)
+        } catch {
+          // A socket closing as we send: its close handler removes it.
+        }
+      }
+    },
+  }
+}
+
+export function createApp(deps: AppDeps, events: ReturnType<typeof createBroadcaster> = createBroadcaster()) {
   const app = new Hono()
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app })
-  const clients = new Set<WSContext>()
-
-  const broadcast = (event: CoreEvent) => {
-    const data = JSON.stringify(event)
-    for (const ws of clients) ws.send(data)
-  }
+  const { clients, broadcast } = events
 
   // DNS-rebinding protection: a page on evil.example resolving to 127.0.0.1 still sends its own Host.
   app.use('*', async (c, next) => {
@@ -52,8 +85,8 @@ export function createApp(deps: AppDeps) {
     `${API_PREFIX}/*`,
     cors({
       origin: (origin) => (deps.devOrigins.includes(origin) ? origin : null),
-      allowMethods: ['GET', 'PATCH'],
-      allowHeaders: ['Authorization', 'Content-Type'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      allowHeaders: ['Authorization', 'Content-Type', IMPORT_OPTIONS_HEADER],
     }),
   )
 
@@ -66,28 +99,37 @@ export function createApp(deps: AppDeps) {
     await next()
   })
 
-  app.use(`${API_PREFIX}/*`, bodyLimit({ maxSize: 64 * 1024, onError: (c) => apiError(c, 413, 'TOO_LARGE', 'Body too large') }))
+  // Checked before the body is read: a declared length over the limit is refused at once, and a
+  // chunked body is counted as it streams and cut off at the limit. Only the upload gets more.
+  const tooLarge = { onError: (c: Parameters<typeof apiError>[0]) => apiError(c, 413, 'TOO_LARGE', 'Body too large') }
+  const jsonLimit = bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, ...tooLarge })
+  const uploadLimit = bodyLimit({ maxSize: MAX_UPLOAD_BYTES, ...tooLarge })
+  app.use(`${API_PREFIX}/*`, (c, next) => (c.req.method === 'POST' && c.req.path === ROUTES.imports ? uploadLimit : jsonLimit)(c, next))
 
-  app.get(ROUTES.status, (c) => c.json(deps.status()))
+  const reply = createReply(deps.log)
 
-  app.get(ROUTES.settings, (c) => c.json(deps.settings.get()))
+  app.get(ROUTES.status, (c) => reply(c, StatusSchema, deps.status()))
+
+  app.get(ROUTES.settings, (c) => reply(c, SettingsSchema, deps.settings.get()))
 
   app.patch(ROUTES.settings, async (c) => {
-    let body: unknown
-    try {
-      body = await c.req.json()
-    } catch {
-      return apiError(c, 400, 'BAD_REQUEST', 'Body must be JSON')
-    }
-    const patch = SettingsPatchSchema.strict().safeParse(body)
-    if (!patch.success) {
-      const issues = patch.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
-      return apiError(c, 400, 'BAD_REQUEST', issues.join('; '))
-    }
+    const patch = await readJson(c, SettingsPatchSchema.strict())
+    if (!patch.ok) return patch.response
+    const before = deps.settings.get()
     const settings = deps.settings.update(patch.data)
     broadcast({ type: 'settings.changed', settings })
-    return c.json(settings)
+    // The safety buffer and the display currency feed the low-balance check.
+    deps.money.settingsChanged(before, settings)
+    return reply(c, SettingsSchema, settings)
   })
+
+  accountRoutes(app, deps.money, reply)
+  transactionRoutes(app, deps.money, reply)
+  importRoutes(app, deps.money, reply)
+  bankProfileRoutes(app, deps.money, reply)
+  merchantRoutes(app, deps.money, reply)
+  analysisRoutes(app, deps.money, reply)
+  watchRoutes(app, deps.watch, reply)
 
   app.get(
     ROUTES.events,
@@ -131,8 +173,4 @@ function isApiPath(path: string): boolean {
 function bearerToken(header: string | undefined): string | undefined {
   const prefix = `${AUTH_SCHEME} `
   return header?.startsWith(prefix) ? header.slice(prefix.length) : undefined
-}
-
-function apiError(c: Context, status: ContentfulStatusCode, code: string, message: string) {
-  return c.json({ error: { code, message } } satisfies ApiError, status)
 }

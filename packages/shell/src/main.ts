@@ -83,6 +83,8 @@ function coreEnv(dataDir: string, token: string, secret: Record<string, string>)
     if (value !== undefined && !name.startsWith('AIDE_')) env[name] = value
   }
   Object.assign(env, secret, { AIDE_DATA_DIR: dataDir, AIDE_TOKEN: token, AIDE_PORT: String(storedPort(dataDir)) })
+  // The default import folder (else the core uses ~/Aide/Import): tests point it at a temporary folder.
+  if (process.env.AIDE_IMPORT_DIR) env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR
   if (devServerUrl) env.AIDE_DEV_ORIGINS = new URL(devServerUrl).origin
   else env.AIDE_UI_DIR = paths.uiDist()
   return env

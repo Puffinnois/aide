@@ -1,0 +1,5 @@
+dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance
+2026-11-28;2026-11-28;"CARTE 27/11/26 SUPERMARCHE FICTIF CB*1234";"Alimentation";"Vie quotidienne";"supermarche fictif";-56,78;;00000000002;"Compte exemple";1 234,56
+2026-11-27;2026-11-27;"VIR SEPA MME EXEMPLE CLAIRE";"Virements reçus";"Virements";;1 500,00;"loyer, novembre";00000000002;"Compte exemple";1 234,56
+2026-11-26;2026-11-25;"PRLV SEPA ABONNEMENT FICTIF";"Téléphonie";"Abonnements";"abonnement fictif";-19,99;;00000000002;"Compte exemple";1 234,56
+2026-11-03;2026-11-03;"RETRAIT DAB 02/11/26 PARIS";"Retraits";"Retraits";;-40,00;;00000000002;"Compte exemple";1 234,56

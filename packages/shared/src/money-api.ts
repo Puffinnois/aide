@@ -1,0 +1,396 @@
+// Requests and responses of the money API (stage 1). The records themselves are in finance.ts,
+// bank-profile.ts and import.ts; this file holds what wraps them on the wire: query strings,
+// bodies, lists with paging and totals, and the analysis answers.
+//
+// Conventions:
+// - Request bodies and query strings are strict: an unknown field is a 400, not ignored.
+// - Query values arrive as strings. The schemas parse them (so `z.input` is what a client sends
+//   and `z.infer` what the core reads); lists are comma-separated ("status=open,dismissed").
+// - Paged lists answer `{ items, total, limit, offset }`; `total` counts every match.
+// - Amounts are integer minor units, never summed across currencies: totals come per currency.
+import { z } from 'zod'
+import { BankProfileOriginSchema, BankProfileSchema, CsvProfileSchema } from './bank-profile.js'
+import { IsoDateSchema } from './dates.js'
+import {
+  AccountSchema,
+  AccountTypeSchema,
+  AlertKindSchema,
+  AlertSchema,
+  AlertStatusSchema,
+  BalanceAnchorSchema,
+  BalanceSourceSchema,
+  CategorySchema,
+  ForecastSchema,
+  IdSchema,
+  ImportRunSchema,
+  MerchantSchema,
+  MonthlyEstimateSchema,
+  RecurringSchema,
+  RecurringStateSchema,
+  TransactionSchema,
+} from './finance.js'
+import { CurrencySchema, MinorSchema } from './money.js'
+
+const Count = z.number().int().nonnegative()
+
+export const DEFAULT_PAGE_LIMIT = 100
+export const MAX_PAGE_LIMIT = 1000
+
+// Query-string parts
+
+const QueryInt = (max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,9}$/, 'Expected a whole number')
+    .transform(Number)
+    .pipe(z.number().int().min(0).max(max))
+const QueryMinor = z
+  .string()
+  .regex(/^-?\d{1,15}$/, 'Expected an amount in minor units')
+  .transform(Number)
+const QueryText = z.string().trim().min(1).max(100)
+const QueryBool = z.enum(['true', 'false']).transform((v) => v === 'true')
+/** A comma-separated list of enum values: "open,dismissed". */
+function queryList<T extends z.ZodType<string, string>>(values: T) {
+  return z
+    .string()
+    .transform((s) => s.split(',').map((v) => v.trim()))
+    .pipe(z.array(values).min(1).max(20))
+}
+
+export const PagingQuerySchema = z.strictObject({
+  limit: QueryInt(MAX_PAGE_LIMIT).optional(),
+  offset: QueryInt(1_000_000_000).optional(),
+})
+export type PagingQuery = z.infer<typeof PagingQuerySchema>
+
+const pageOf = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), total: Count, limit: Count, offset: Count })
+
+const listOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) })
+
+/** A shipped profile's id ("fr/example-bank") or a user profile's UUID. */
+export const BankProfileIdSchema = z.union([IdSchema, z.string().regex(/^[a-z]{2}\/[a-z0-9]+(?:-[a-z0-9]+)*$/)])
+
+// Accounts
+
+/** An account's balance today: the nearest anchor plus or minus the transactions between. */
+export const AccountBalanceSchema = z.object({
+  date: IsoDateSchema,
+  amountMinor: MinorSchema,
+  /** The anchor the figure rests on: a statement balance or one the user typed in. */
+  anchorDate: IsoDateSchema,
+  anchorSource: BalanceSourceSchema,
+})
+export type AccountBalance = z.infer<typeof AccountBalanceSchema>
+
+export const AccountSummarySchema = AccountSchema.extend({
+  /** Null until a statement or the user gives a balance: the interface can ask for one. */
+  balance: AccountBalanceSchema.nullable(),
+  firstTransactionDate: IsoDateSchema.nullable(),
+  lastTransactionDate: IsoDateSchema.nullable(),
+  transactionCount: Count,
+})
+export type AccountSummary = z.infer<typeof AccountSummarySchema>
+
+export const AccountListSchema = listOf(AccountSummarySchema)
+export type AccountList = z.infer<typeof AccountListSchema>
+
+const AccountName = z.string().trim().min(1).max(120)
+const Institution = z.string().trim().min(1).max(120)
+
+export const AccountCreateSchema = z.strictObject({
+  name: AccountName,
+  currency: CurrencySchema,
+  type: AccountTypeSchema.optional(),
+  institution: Institution.nullable().optional(),
+})
+export type AccountCreate = z.infer<typeof AccountCreateSchema>
+
+export const AccountPatchSchema = z
+  .strictObject({
+    name: AccountName.optional(),
+    type: AccountTypeSchema.optional(),
+    institution: Institution.nullable().optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'Nothing to change')
+export type AccountPatch = z.infer<typeof AccountPatchSchema>
+
+/**
+ * Deleting an account deletes its transactions, balances, recurring series and alerts with it,
+ * and stage 1 has no undo, so the request must say so: `DELETE …?confirm=true`. Without it the
+ * answer is 400 CONFIRMATION_REQUIRED and nothing is deleted.
+ */
+export const AccountDeleteQuerySchema = z.strictObject({ confirm: z.literal('true') })
+export type AccountDeleteQuery = z.infer<typeof AccountDeleteQuerySchema>
+
+export const AccountDeletedSchema = z.object({
+  accountId: IdSchema,
+  transactionsDeleted: Count,
+})
+export type AccountDeleted = z.infer<typeof AccountDeletedSchema>
+
+/** A balance the user typed in: the balance at the end of `date`. Replaces an earlier typed-in one for that day. */
+export const ManualBalanceSchema = z.strictObject({
+  date: IsoDateSchema,
+  amountMinor: MinorSchema,
+})
+export type ManualBalance = z.infer<typeof ManualBalanceSchema>
+
+export const BalanceGapSchema = z.object({
+  fromDate: IsoDateSchema,
+  toDate: IsoDateSchema,
+  /** First anchor plus the transactions after it up to the second anchor's day. */
+  expectedMinor: MinorSchema,
+  /** The second anchor. */
+  actualMinor: MinorSchema,
+  differenceMinor: MinorSchema,
+  currency: CurrencySchema,
+  /** Estimated length of the missing period, when there is a basis for one. */
+  missingDays: z.number().int().positive().optional(),
+  missingFrom: IsoDateSchema.optional(),
+  missingTo: IsoDateSchema.optional(),
+})
+export type BalanceGapInfo = z.infer<typeof BalanceGapSchema>
+
+export const AccountAnchorsSchema = z.object({
+  accountId: IdSchema,
+  /** Oldest first. */
+  anchors: z.array(BalanceAnchorSchema),
+  gaps: z.array(BalanceGapSchema),
+})
+export type AccountAnchors = z.infer<typeof AccountAnchorsSchema>
+
+export const ManualBalanceResultSchema = z.object({
+  anchor: BalanceAnchorSchema,
+  account: AccountSummarySchema,
+})
+export type ManualBalanceResult = z.infer<typeof ManualBalanceResultSchema>
+
+// Transactions
+
+export const TransactionQuerySchema = PagingQuerySchema.extend({
+  accountId: IdSchema.optional(),
+  /** Inclusive. */
+  from: IsoDateSchema.optional(),
+  /** Inclusive. */
+  to: IsoDateSchema.optional(),
+  merchantId: IdSchema.optional(),
+  category: CategorySchema.optional(),
+  importRunId: IdSchema.optional(),
+  /** Words found in the description or the merchant's name, case ignored. */
+  q: QueryText.optional(),
+  /** Signed, inclusive: minAmount=-5000 with maxAmount=0 is "money out up to 50.00". */
+  minAmount: QueryMinor.optional(),
+  maxAmount: QueryMinor.optional(),
+})
+export type TransactionQuery = z.infer<typeof TransactionQuerySchema>
+
+/** The matching transactions of one currency, every page together. */
+export const CurrencyTotalsSchema = z.object({
+  currency: CurrencySchema,
+  count: Count,
+  /** Money in, zero or more. */
+  inMinor: MinorSchema.nonnegative(),
+  /** Money out, zero or less. */
+  outMinor: MinorSchema.nonpositive(),
+})
+export type CurrencyTotals = z.infer<typeof CurrencyTotalsSchema>
+
+export const TransactionPageSchema = pageOf(TransactionSchema).extend({
+  totals: z.array(CurrencyTotalsSchema),
+})
+export type TransactionPage = z.infer<typeof TransactionPageSchema>
+
+/** The user's own category for one transaction; recategorising its merchant leaves it alone after this. */
+export const TransactionPatchSchema = z.strictObject({ category: CategorySchema })
+export type TransactionPatch = z.infer<typeof TransactionPatchSchema>
+
+// Import
+
+export const DateOrderSchema = z.enum(['day-first', 'month-first'])
+export type DateOrder = z.infer<typeof DateOrderSchema>
+
+/**
+ * The answers an import can carry: everything a `needs-input` or `needs-profile` result asks for.
+ * The same object is sent with an upload and to import a file waiting in the watched folder.
+ */
+export const ImportAnswersSchema = z
+  .strictObject({
+    /** The account the file goes to (a `needs-input` result's candidates). */
+    accountId: IdSchema.optional(),
+    /** A new account for a file without an account number, instead of `accountId`. */
+    newAccount: z
+      .strictObject({ name: AccountName, type: AccountTypeSchema.optional(), institution: Institution.optional() })
+      .optional(),
+    currency: CurrencySchema.optional(),
+    /** QIF only, when its dates read both ways. */
+    dateOrder: DateOrderSchema.optional(),
+    /** CSV: read with this saved or shipped profile (one of a `needs-profile` result's suggestions). */
+    profileId: BankProfileIdSchema.optional(),
+    /** CSV: the profile the user confirmed, possibly edited. Saved as a user profile with the import. */
+    profile: z
+      .strictObject({
+        profile: CsvProfileSchema,
+        name: z.string().trim().min(1).max(120).optional(),
+        institution: Institution.optional(),
+        country: z.string().regex(/^[A-Z]{2}$/).optional(),
+      })
+      .optional(),
+  })
+  .refine((o) => o.accountId === undefined || o.newAccount === undefined, 'accountId and newAccount are exclusive')
+  .refine((o) => o.profileId === undefined || o.profile === undefined, 'profileId and profile are exclusive')
+export type ImportAnswers = z.infer<typeof ImportAnswersSchema>
+
+/**
+ * An upload is the file's raw bytes as the request body (any content type, at most
+ * MAX_UPLOAD_BYTES) and these options, JSON then percent-encoded (encodeURIComponent), in the
+ * IMPORT_OPTIONS_HEADER header. The header may be absent: no options. The filename is a label
+ * for the import history; the core never uses it to name or open a file.
+ */
+export const ImportUploadOptionsSchema = z.strictObject({
+  filename: z.string().trim().min(1).max(255).optional(),
+  answers: ImportAnswersSchema.optional(),
+})
+export type ImportUploadOptions = z.infer<typeof ImportUploadOptionsSchema>
+
+export const IMPORT_OPTIONS_HEADER = 'x-aide-import-options'
+
+/** Same as the core's statement size limit: larger files are refused before they are read. */
+export const MAX_UPLOAD_BYTES = 16 * 1024 * 1024
+
+/** Every other request body. */
+export const MAX_JSON_BODY_BYTES = 64 * 1024
+
+export const ImportRunPageSchema = pageOf(ImportRunSchema)
+export type ImportRunPage = z.infer<typeof ImportRunPageSchema>
+
+// Bank profiles
+
+export const BankProfileQuerySchema = z.strictObject({ origin: BankProfileOriginSchema.optional() })
+export type BankProfileQuery = z.infer<typeof BankProfileQuerySchema>
+
+export const BankProfileListSchema = listOf(BankProfileSchema)
+export type BankProfileList = z.infer<typeof BankProfileListSchema>
+
+// Merchants
+
+export const MerchantTotalSchema = z.object({
+  currency: CurrencySchema,
+  count: Count,
+  /** Signed sum: negative when the merchant is mostly money out. */
+  totalMinor: MinorSchema,
+})
+export type MerchantTotal = z.infer<typeof MerchantTotalSchema>
+
+export const MerchantSummarySchema = MerchantSchema.extend({
+  transactionCount: Count,
+  /** Per currency, every account together. */
+  totals: z.array(MerchantTotalSchema),
+})
+export type MerchantSummary = z.infer<typeof MerchantSummarySchema>
+
+export const MerchantQuerySchema = PagingQuerySchema.extend({
+  /** Words in the name, key or an alias, case ignored. */
+  q: QueryText.optional(),
+  category: CategorySchema.optional(),
+  /** true: only merchants nothing has categorised yet. */
+  uncategorised: QueryBool.optional(),
+  /** Only merchants with transactions in this account. */
+  accountId: IdSchema.optional(),
+})
+export type MerchantQuery = z.infer<typeof MerchantQuerySchema>
+
+export const MerchantPageSchema = pageOf(MerchantSummarySchema)
+export type MerchantPage = z.infer<typeof MerchantPageSchema>
+
+export const MerchantPatchSchema = z
+  .strictObject({
+    /** The display name; what resolves to the merchant does not change. */
+    name: z.string().trim().min(1).max(120).optional(),
+    /** Empty or null clears the note. */
+    notes: z.string().max(2000).nullable().optional(),
+    /** The user's category, applied to past transactions; null gives the choice back to the built-in rules. */
+    category: CategorySchema.nullable().optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'Nothing to change')
+export type MerchantPatch = z.infer<typeof MerchantPatchSchema>
+
+/** "These two are the same": the merchant in the path is kept, `mergedId` is folded into it. */
+export const MerchantMergeSchema = z.strictObject({ mergedId: IdSchema })
+export type MerchantMerge = z.infer<typeof MerchantMergeSchema>
+
+/** Undoes a merge for one alias: the key becomes a merchant of its own again. */
+export const MerchantDetachSchema = z.strictObject({ key: z.string().min(1).max(200) })
+export type MerchantDetach = z.infer<typeof MerchantDetachSchema>
+
+export const MerchantDetachedSchema = z.object({
+  merchant: MerchantSummarySchema,
+  detached: MerchantSummarySchema,
+})
+export type MerchantDetached = z.infer<typeof MerchantDetachedSchema>
+
+// Recurring series
+
+export const RecurringQuerySchema = z.strictObject({
+  accountId: IdSchema.optional(),
+  state: queryList(RecurringStateSchema).optional(),
+})
+export type RecurringQuery = z.infer<typeof RecurringQuerySchema>
+
+export const RecurringListSchema = listOf(RecurringSchema)
+export type RecurringList = z.infer<typeof RecurringListSchema>
+
+/** true: "this is not a recurring payment". false gives the series back to the analysis. */
+export const RecurringPatchSchema = z.strictObject({ ignored: z.boolean() })
+export type RecurringPatch = z.infer<typeof RecurringPatchSchema>
+
+// Alerts
+
+export const AlertQuerySchema = z.strictObject({
+  accountId: IdSchema.optional(),
+  status: queryList(AlertStatusSchema).optional(),
+  kind: queryList(AlertKindSchema).optional(),
+})
+export type AlertQuery = z.infer<typeof AlertQuerySchema>
+
+export const AlertListSchema = listOf(AlertSchema)
+export type AlertList = z.infer<typeof AlertListSchema>
+
+/** Dismiss (`dismissed`) or reopen (`open`). A resolved alert answers 409 CONFLICT. */
+export const AlertPatchSchema = z.strictObject({ status: z.enum(['open', 'dismissed']) })
+export type AlertPatch = z.infer<typeof AlertPatchSchema>
+
+// Analysis
+
+export const ANALYSIS_NOTE_CODES = [
+  /** No balance anchor: no forecast, no low-balance check. The interface can ask for a balance. */
+  'no-balance',
+  /** A credit card has no forecast or low-balance check: its balance is a debt. */
+  'credit-card',
+  'no-transactions',
+  /** The averages rest on less than 28 days of data. */
+  'short-history',
+  /** Too little history to say what is unusual: the unfamiliar-payment check did not run. */
+  'unfamiliar-skipped',
+] as const
+export const AnalysisNoteSchema = z.object({ code: z.enum(ANALYSIS_NOTE_CODES) })
+export type AnalysisNoteInfo = z.infer<typeof AnalysisNoteSchema>
+
+export const ForecastResponseSchema = z.object({
+  accountId: IdSchema,
+  /** The date the analysis ran for, in the user's time zone. */
+  today: IsoDateSchema,
+  /** Null when there is nothing to project from: `notes` says why. */
+  forecast: ForecastSchema.nullable(),
+  notes: z.array(AnalysisNoteSchema),
+})
+export type ForecastResponse = z.infer<typeof ForecastResponseSchema>
+
+export const EstimateResponseSchema = z.object({
+  accountId: IdSchema,
+  today: IsoDateSchema,
+  estimate: MonthlyEstimateSchema,
+  notes: z.array(AnalysisNoteSchema),
+})
+export type EstimateResponse = z.infer<typeof EstimateResponseSchema>

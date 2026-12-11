@@ -1,0 +1,18 @@
+{
+  "name": "RBC Royal Bank",
+  "institution": "RBC Royal Bank",
+  "country": "CA",
+  "status": "unverified",
+  "source": "Commonly described layout of the RBC Online Banking CSV download: Account Type, Account Number, Transaction Date (M/D/YYYY), Cheque Number, Description 1, Description 2, CAD$, USD$. One file can hold several accounts. Only the CAD$ column is mapped: rows of a US-dollar account are skipped with a warning.",
+  "header": ["Account Type", "Account Number", "Transaction Date", "Cheque Number", "Description 1", "Description 2", "CAD$", "USD$"],
+  "profile": {
+    "version": 1,
+    "delimiter": ",",
+    "hasHeader": true,
+    "dateFormat": "M/D/YYYY",
+    "decimalSeparator": ".",
+    "columns": { "date": "Transaction Date", "description": ["Description 1", "Description 2"], "account": "Account Number" },
+    "amount": { "kind": "signed", "column": "CAD$", "expenses": "negative" },
+    "currency": "CAD"
+  }
+}

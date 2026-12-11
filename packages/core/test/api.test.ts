@@ -11,6 +11,7 @@ import {
   type CoreEvent,
 } from '@aide/shared'
 import { describe, expect, it } from 'vitest'
+import { MIGRATIONS } from '../src/db/migrations/index.js'
 import { authed, randomKey, startTestCore, tempDir } from './helpers.js'
 
 function rawGet(port: number, path: string, host: string): Promise<number> {
@@ -46,7 +47,7 @@ describe('HTTP API', () => {
     const res = await fetch(core.base + ROUTES.status, authed(core.token))
     expect(res.status).toBe(200)
     const status = StatusSchema.parse(await res.json())
-    expect(status).toMatchObject({ name: 'aide-core', apiVersion: 'v1', schemaVersion: 1, dataMode: 'sample' })
+    expect(status).toMatchObject({ name: 'aide-core', apiVersion: 'v1', schemaVersion: MIGRATIONS.length, dataMode: 'sample' })
   })
 
   it('requires the token on every /v1 route', async () => {

@@ -1,19 +1,28 @@
 import { mkdirSync } from 'node:fs'
 import { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { createAdaptorServer } from '@hono/node-server'
 import { API_VERSION, type Status } from '@aide/shared'
+import { systemClock, type Clock } from './clock.js'
 import { migrate } from './db/migrate.js'
-import { openDatabase } from './db/open.js'
+import { openDatabase, type Db } from './db/open.js'
 import { CoreError } from './errors.js'
 import { DB_FILE, resolveDbKey, type KeySource } from './keys.js'
-import { createApp } from './server/app.js'
+import { loadShippedProfiles, repositoryProfilesDir, syncShippedProfiles } from './money/profiles/loader.js'
+import { MoneyService } from './money/service.js'
+import { BankProfileStore } from './money/stores/bank-profiles.js'
+import { WatchController } from './money/watch/controller.js'
+import type { WatcherTiming } from './money/watch/watcher.js'
+import { createApp, createBroadcaster } from './server/app.js'
 import { generateToken } from './server/auth.js'
 import { SettingsStore } from './settings.js'
 import { CORE_VERSION } from './version.js'
 
+export { type Clock } from './clock.js'
 export { CoreError, type CoreErrorCode } from './errors.js'
+export { type WatcherTiming } from './money/watch/watcher.js'
 
 export interface CoreOptions {
   dataDir: string
@@ -29,6 +38,21 @@ export interface CoreOptions {
   uiDir?: string
   /** Origins allowed by CORS, e.g. the Vite dev server. */
   devOrigins?: string[]
+  /** The import folder while the user has not chosen one. Default `~/Aide/Import`, created on first use. */
+  importFolder?: string
+  /**
+   * The shipped bank profiles (profiles/<country>/<bank>.json). Default: the repository's folder,
+   * for development; a packaged app passes its resource folder. Null loads none.
+   */
+  profilesDir?: string | null
+  /** false: never watch folders, whatever the settings say. Otherwise the watcher's intervals. */
+  watch?: false | WatcherTiming
+  /** Where the date and time come from. Tests pass a fixed clock. */
+  clock?: Clock
+  /** How often to check whether the local date changed (the analysis then runs for every account). Default 60 s. */
+  dayCheckMs?: number
+  /** One line per event worth knowing; never file contents or secrets. Default: standard error. */
+  log?: (line: string) => void
 }
 
 export interface CoreHandle {
@@ -54,49 +78,132 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     }
   })()
 
+  const log = options.log ?? ((line: string) => void process.stderr.write(`[aide-core] ${line}\n`))
+  const clock = options.clock ?? systemClock
+  const stops: (() => Promise<void> | void)[] = []
   try {
     const schemaVersion = migrate(db)
-    const startedAt = new Date().toISOString()
+    loadProfiles(db, options.profilesDir === undefined ? repositoryProfilesDir() : options.profilesDir, clock, log)
+
+    const startedAt = clock.now()
+    const events = createBroadcaster()
+    const settings = new SettingsStore(db)
+    const money: MoneyService = new MoneyService(db, {
+      clock,
+      settings: () => settings.get(),
+      emit: (event) => events.broadcast(event),
+      onAccountsChanged: () => announceDataMode(),
+      log,
+    })
     const status = (): Status => ({
       name: 'aide-core',
       version: CORE_VERSION,
       apiVersion: API_VERSION,
       schemaVersion,
-      dataMode: 'sample',
+      dataMode: money.stores.accounts.count() > 0 ? 'live' : 'sample',
       agent: false,
       startedAt,
     })
+    let dataMode = status().dataMode
+    const announceDataMode = () => {
+      const next = status()
+      if (next.dataMode === dataMode) return
+      dataMode = next.dataMode
+      events.broadcast({ type: 'status.changed', status: next })
+    }
+    // Several alerts depend on the date alone (a missed payment, a stale account): run every account now.
+    money.analyseAll()
+
+    const watch = new WatchController({
+      db,
+      money,
+      clock,
+      dataDir: resolve(options.dataDir),
+      defaultFolder: resolve(options.importFolder ?? join(homedir(), 'Aide', 'Import')),
+      allowed: options.watch !== false,
+      ...(options.watch !== undefined && options.watch !== false && { timing: options.watch }),
+      emit: (event) => events.broadcast(event),
+      log,
+    })
+    stops.push(() => watch.stop())
+
+    // ...and again whenever the local date changes. Unref'd: it never keeps the process alive.
+    let today = clock.today()
+    const dayTimer = setInterval(() => {
+      const now = clock.today()
+      if (now === today) return
+      today = now
+      money.analyseAll()
+      events.broadcast({ type: 'day.changed', today: now })
+    }, options.dayCheckMs ?? 60_000)
+    dayTimer.unref()
+    stops.push(() => clearInterval(dayTimer))
 
     let port = 0
-    const { app, injectWebSocket, closeClients } = createApp({
-      token,
-      settings: new SettingsStore(db),
-      status,
-      port: () => port,
-      devOrigins: options.devOrigins ?? [],
-      ...(options.uiDir !== undefined && { uiDir: options.uiDir }),
-    })
+    const { app, injectWebSocket, closeClients } = createApp(
+      {
+        token,
+        settings,
+        status,
+        port: () => port,
+        devOrigins: options.devOrigins ?? [],
+        ...(options.uiDir !== undefined && { uiDir: options.uiDir }),
+        money,
+        watch,
+        log,
+      },
+      events,
+    )
     const server = createAdaptorServer({ fetch: app.fetch })
     injectWebSocket(server)
     port = await listen(server, options.port ?? 0)
+    watch.start()
 
     let closing: Promise<void> | undefined
     const close = () =>
-      (closing ??= new Promise<void>((resolve, reject) => {
-        closeClients()
-        server.close((err) => {
-          db.close()
-          if (err) reject(err)
-          else resolve()
+      (closing ??= (async () => {
+        // The watcher and the timer first: the file being imported finishes, nothing starts after.
+        await stopAll(stops, log)
+        await new Promise<void>((resolve, reject) => {
+          closeClients()
+          server.close((err) => {
+            db.close()
+            if (err) reject(err)
+            else resolve()
+          })
+          if (server instanceof Server) server.closeIdleConnections()
         })
-        if (server instanceof Server) server.closeIdleConnections()
-      }))
+      })())
 
     return { port, token, close }
   } catch (err) {
+    await stopAll(stops, log)
     db.close()
     throw err
   }
+}
+
+async function stopAll(stops: (() => Promise<void> | void)[], log: (line: string) => void): Promise<void> {
+  for (const stop of stops.splice(0).reverse()) {
+    try {
+      await stop()
+    } catch (e) {
+      log(`stop failed: ${e instanceof Error ? e.name : 'error'}`)
+    }
+  }
+}
+
+/** Loads and stores the shipped bank profiles. A missing or broken folder is logged, never fatal. */
+function loadProfiles(db: Db, dir: string | null, clock: Clock, log: (line: string) => void): void {
+  if (dir === null) return
+  const loaded = loadShippedProfiles(dir)
+  if (loaded.problems.some((p) => p.file === '.')) {
+    log('shipped bank profiles: folder not found, none loaded')
+    return
+  }
+  for (const p of loaded.problems) log(`shipped bank profile ${p.file} skipped: ${p.problem.split('\n')[0]}`)
+  const { saved, removed } = syncShippedProfiles(new BankProfileStore(db), loaded.profiles, clock.now())
+  if (saved.length + removed.length > 0) log(`shipped bank profiles: ${saved.length} saved, ${removed.length} removed`)
 }
 
 function validate(options: CoreOptions): KeySource {

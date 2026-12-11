@@ -22,3 +22,7 @@
 
 # Generated
 package-lock.json linguist-generated=true
+
+# Statement fixtures keep their exact bytes: Windows-1252 text and CRLF line endings are
+# what the parsers are tested against.
+packages/core/test/fixtures/** -text

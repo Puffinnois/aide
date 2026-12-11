@@ -1,0 +1,18 @@
+{
+  "name": "TD Canada Trust",
+  "institution": "TD Canada Trust",
+  "country": "CA",
+  "status": "unverified",
+  "source": "Commonly described layout of the TD EasyWeb CSV download: no header row; date (MM/DD/YYYY), description, withdrawal, deposit, balance. Without a header it cannot be matched by signature: it is offered as a suggestion, or used once an account is bound to it.",
+  "header": null,
+  "profile": {
+    "version": 1,
+    "delimiter": ",",
+    "hasHeader": false,
+    "dateFormat": "MM/DD/YYYY",
+    "decimalSeparator": ".",
+    "columns": { "date": 1, "description": [2], "balance": 5 },
+    "amount": { "kind": "debit-credit", "debit": 3, "credit": 4 },
+    "currency": "CAD"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "BoursoBank (Boursorama)",
+  "institution": "BoursoBank",
+  "country": "FR",
+  "status": "unverified",
+  "source": "Commonly described layout of the BoursoBank (formerly Boursorama Banque) CSV export: dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance, ISO dates, decimal comma. accountbalance is the account's balance at export time repeated on every row, not a running balance, so it is not mapped.",
+  "header": ["dateOp", "dateVal", "label", "category", "categoryParent", "supplierFound", "amount", "comment", "accountNum", "accountLabel", "accountbalance"],
+  "profile": {
+    "version": 1,
+    "delimiter": ";",
+    "hasHeader": true,
+    "dateFormat": "YYYY-MM-DD",
+    "decimalSeparator": ",",
+    "columns": { "date": "dateOp", "description": ["label"], "account": "accountNum" },
+    "amount": { "kind": "signed", "column": "amount", "expenses": "negative" },
+    "currency": "EUR"
+  }
+}

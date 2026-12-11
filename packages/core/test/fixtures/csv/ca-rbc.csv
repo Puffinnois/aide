@@ -1,0 +1,6 @@
+"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"
+Chequing,00000-1234567,11/3/2026,,"PAYROLL DEPOSIT","EMPLOYER EXAMPLE INC",2500.00,
+Chequing,00000-1234567,11/15/2026,,"Interac purchase - 1234","GROCERY EXAMPLE",-87.45,
+Chequing,00000-1234567,11/20/2026,123,"CHEQUE 123",,-1200.00,
+Chequing,00000-1234567,11/28/2026,,"Online Banking payment - 5678","HYDRO EXAMPLE",-95.10,
+Visa,4500XXXXXXXX1234,11/22/2026,,"COFFEE EXAMPLE TORONTO ON",,-4.75,
