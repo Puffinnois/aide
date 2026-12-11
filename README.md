@@ -81,7 +81,7 @@ Each stage ends with the app runnable and the tests passing. From spec section 1
 |---|---|
 | **0. Foundation** (done) | Repository in packages, licence, CI, Electron shell opening the prototype interface, core service with the encrypted database and API contract, design system |
 | **1. Money core** (done) | Statement import (OFX, QFX, CAMT.053, QIF, CSV), bank profiles, watched folder, deduplication, balances, merchants and categories, all money analysis and alerts |
-| **2. Money interface** | The Money view on real data, import flow, account management. Goal: from an empty app to a forecast using only a statement file |
+| **2. Money interface** | The Money view on real data, import flow, account management, and the Windows installer with in-app updates. Goal: from an empty app to a forecast using only a statement file |
 | **3. Email** | IMAP connector (password and OAuth sign-in), sync, rule-based filtering, Inbox on real mail. Outlook and Gmail first |
 | **4. Model layer** | Anthropic and OpenAI-compatible providers (including local models), daily budget and meter, email recaps and importance, merchant categorisation, chat assistant with tools, editable memory |
 | **5. Secretary** | Scheduler, daily briefing, notifications, approval queue, autonomy settings, activity log, reply drafts, setup flow, backups |

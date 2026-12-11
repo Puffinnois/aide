@@ -10,7 +10,7 @@ It is open source and self-hosted. Each person runs their own copy with their ow
 
 ## 2. Principles
 
-1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, and any connector they enable.
+1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, and the check for a new version of Aide (§12.1), which can be turned off.
 2. **Code does the maths, the model does the language.** Money analysis is deterministic and uses no LLM. The model interprets text, judges importance, drafts, and answers questions.
 3. **Frugal by design.** The model runs when something new arrives or when the user asks, never on a loop. Every result is stored and never recomputed. A daily budget is enforced and visible.
 4. **Nothing consequential without approval.** Aide never moves money. Every outward action goes through an approval queue unless the user has raised the autonomy level for that specific capability.
@@ -352,6 +352,16 @@ Each capability has its own level:
 - **Notifications:** native desktop notifications for urgent alerts and for mail from senders the user marked. Everything else waits for the briefing. Quiet hours are configurable. Phone push through ntfy or Telegram is stage 6.
 - **Backups:** an encrypted copy of the database daily, keeping the last seven.
 
+### 12.1 Installing and updating
+
+Requested by the owner on 2026-12-11: an installed copy updates itself, so a new version never means reinstalling.
+
+- **Windows first.** An NSIS installer that installs for the current user without admin rights, with Start menu and desktop shortcuts. Uninstalling removes the program and keeps the data folder: deleting it is the user's call. macOS and Linux packages follow the same approach later.
+- **Updates come from the project's published GitHub releases.** The app checks at launch and every few hours, downloads a newer installer in the background, and checks it against the sha512 in the release's `latest.yml`. The interface shows that an update is ready; nothing installs until the user chooses "Update and restart", never on quit and never on its own. Before the installer runs, the shell stops the core cleanly (the watcher finishes the file in progress, the database closes), because the installer closes the app.
+- **The update check is the only request Aide makes on its own.** A setting turns it off. A failed check (offline, no release, rate limit, bad download) is logged and tried again later; it never interrupts the user.
+- **Releases.** A version tag that matches `package.json` runs a workflow that tests, builds and self-tests the packaged app on Windows and leaves a draft release. Installed copies see nothing until the owner publishes it.
+- **Code signing is open.** Without a certificate, Windows SmartScreen warns on the first install and an update is checked only against the release's checksum, not a publisher. The owner decides before the first public release.
+
 ## 13. Security and privacy
 
 | Risk | Mitigation |
@@ -365,7 +375,7 @@ Each capability has its own level:
 | Supply chain | Lockfile, dependency review in CI, few dependencies in core |
 | Lost data | Daily encrypted backups; export of everything to JSON and CSV |
 
-No telemetry, no analytics, no update pings beyond an optional version check.
+No telemetry and no analytics. The only automatic request is the update check of §12.1, which can be turned off.
 
 ## 14. Interface
 
@@ -443,7 +453,7 @@ One stage per session. Each ends with the app runnable, tests green, and a short
 |---|---|---|
 | **0. Foundation** | Repository restructured into packages; licence; CI; Electron shell opening the existing prototype interface; core service skeleton with the encrypted database and API contract; design system from Claude Design | The app launches from the tray, the interface talks to the core, a migration runs, CI is green |
 | **1. Money core** | Import pipeline (OFX, QFX, CAMT, QIF, CSV), bank profiles, watched folder, deduplication, balance anchors, merchants and categories, all analysis, alert lifecycle | Dropping real exports from a French and a Canadian bank produces correct transactions, recurring items and alerts, with no duplicates on re-import |
-| **2. Money interface** | Money view on real data, import flow with profile confirmation, account management, Today's money parts | A first-time user can go from an empty app to a forecast using only a statement file |
+| **2. Money interface** | Money view on real data, import flow with profile confirmation, account management, Today's money parts; the Windows installer with in-app updates (§12.1) | A first-time user can go from an empty app to a forecast using only a statement file; the app is installed on Windows from its installer and moves from one release to the next through its own update, without reinstalling |
 | **3. Email** | IMAP connector with both sign-in modes, sync, triage stages 0 and 1, Inbox on real mail, sender overrides | Outlook and Gmail mailboxes sync and stay in sync; filtering works with no model configured |
 | **4. Model layer** | Provider interface with Anthropic and OpenAI-compatible providers, budget and meter, triage stage 2, merchant categorisation, chat agent with tools, memory with its page, bank alert email parser | Recaps and importance come from the model within budget; chat answers from tools; memory proposals appear and can be edited |
 | **5. Secretary** | Scheduler with catch-up, daily briefing, notifications, approval queue, autonomy settings, activity log, reply drafts, setup flow, backups | Aide runs unattended for a week, briefs daily, and every action it took is visible and reversible |
@@ -554,3 +564,9 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks, is in 
 - Packaging must copy `profiles/` into the app's resources and pass its path to the core.
 - A per-transaction category cannot be withdrawn once set. There is no undo for deleting an account; the API asks for an explicit confirmation flag instead.
 - For stage 2: the import flow (profile confirmation, the questions a waiting file asks), a setting for the import folder, renaming of imported accounts and merchants, and a typed-in balance prompt for accounts without one.
+- For stage 2, packaging and updates (§12.1):
+  - The packaged app carries the native modules (SQLite, Argon2) unpacked from the archive for Windows x64, and `profiles/` in its resources, whose path the shell passes to the core.
+  - CI self-tests the packaged app on Windows: open an encrypted database, run the migrations, load the profiles, import a fixture, report the result.
+  - The update setting and the "update ready" indicator go through the design system first, like any interface change (§14.3).
+  - At the end of the stage the orchestrator installs the built installer on the Windows machine itself and checks: install without admin rights, first launch, tray, the OS keychain, start at login and the watched folder (the stage 0 items not yet verified), then an update from one test version to the next, then an uninstall that keeps the data folder.
+  - Test builds made for the update check have their own app id, executable name, product name and data folder, so they can never replace or read a real install.
