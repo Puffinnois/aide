@@ -73,7 +73,9 @@ async function checkMainWindow(app) {
   const bridge = await page.evaluate(() => Object.fromEntries(Object.entries(window.aide).filter(([, v]) => typeof v !== 'function')))
   assert.deepEqual(Object.keys(bridge).sort(), ['apiBase', 'appVersion', 'platform', 'token'])
   const methods = await page.evaluate(() => Object.keys(window.aide).filter((k) => typeof window.aide[k] === 'function'))
-  assert.deepEqual(methods, ['openImportFolder'], 'the bridge offers one action, which takes no path')
+  // Each action takes no path or command from the page: opening the import folder, and the update's
+  // status, its subscription and "Update and restart".
+  assert.deepEqual(methods.sort(), ['installUpdate', 'onUpdateStatus', 'openImportFolder', 'updateStatus'], 'the bridge offers only its four narrow actions')
   assert.match(bridge.apiBase, /^http:\/\/127\.0\.0\.1:\d+$/)
   assert.match(bridge.token, /^[0-9a-f]{64}$/)
   assert.ok(!page.url().includes(bridge.token), 'token must not be in the URL')
