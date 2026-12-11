@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { hashRaw, type Algorithm, type Version } from '@node-rs/argon2'
+// Argon2 is loaded only on the passphrase path: its Windows binary needs the Visual C++ runtime,
+// which a machine may lack, and the keychain path must start without it.
+import type { Algorithm, Version } from '@node-rs/argon2'
 import { z } from 'zod'
 import { DB_KEY_BYTES } from './db/open.js'
 import { CoreError } from './errors.js'
@@ -48,6 +50,7 @@ function parseHexKey(hex: string): Buffer {
 async function derivePassphraseKey(dataDir: string, passphrase: string): Promise<Buffer> {
   if (passphrase.length === 0) throw new CoreError('BAD_CONFIG', 'Passphrase must not be empty')
   const kdf = await loadOrCreateKdf(dataDir)
+  const { hashRaw } = await import('@node-rs/argon2')
   return hashRaw(passphrase, {
     algorithm: ARGON2ID,
     version: V0X13,

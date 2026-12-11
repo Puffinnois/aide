@@ -3,7 +3,7 @@
  "layout": "files",
  "createdOnFiles": {
   "v": 1,
-  "at": "2026-12-10T17:31:53Z"
+  "at": "2026-12-11T21:23:05Z"
  },
  "title": "Aide",
  "namespace": "Aide",
@@ -17,8 +17,8 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-10T17:31:53Z",
+  "at": "2026-12-11T21:23:05Z",
   "via": "Claude Code",
-  "note": "First version, built from the stage 0 prototype styles."
+  "note": "Stage 2: scrim, avatar, motion and size tokens; half steps in the space scale; the large text style; the rule on literal sizes; Table, Dialog, Menu, Select, Tooltip, Toast, Skeleton, CommandPalette, DropTarget, Segmented, ChoiceGroup, Checkbox, UpdateCard and EmptyState; Button, Pill and Sidebar brought in line with the stage 2 screens."
  }
 }

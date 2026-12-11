@@ -24,6 +24,16 @@ describe('AccountStore', () => {
     expect(s.accounts.count()).toBe(2)
     expect(s.accounts.list().map((a) => a.name)).toEqual(['Joint', 'Visa'])
   })
+
+  it('keeps whether a name was made up by an import, until the user gives one', () => {
+    const s = setup()
+    expect(s.account.nameIsDefault).toBe(false)
+    const made = s.accounts.create({ name: 'Banque Exemple …4417', nameIsDefault: true, currency: 'EUR' }, T0)
+    expect(made.nameIsDefault).toBe(true)
+    expect(s.accounts.update(made.id, { type: 'savings' }, T1)?.nameIsDefault).toBe(true)
+    expect(s.accounts.update(made.id, { name: 'Livret' }, T1)).toMatchObject({ name: 'Livret', nameIsDefault: false })
+    expect(s.accounts.update(made.id, { nameIsDefault: true }, T2)).toMatchObject({ name: 'Livret', nameIsDefault: true })
+  })
 })
 
 describe('TransactionStore', () => {

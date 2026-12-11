@@ -1,4 +1,5 @@
-// Transactions: the filtered, paged list with per-currency totals, and the user's own category.
+// Transactions: the filtered, paged list with per-currency totals and their sum in the display
+// currency, and the user's own category (set, or withdrawn with null).
 import { ROUTES, TransactionPageSchema, TransactionPatchSchema, TransactionQuerySchema, TransactionSchema } from '@aide/shared'
 import type { Hono } from 'hono'
 import type { MoneyService } from '../../money/service.js'
@@ -8,7 +9,7 @@ export function transactionRoutes(app: Hono, money: MoneyService, reply: Reply):
   app.get(ROUTES.transactions, (c) => {
     const query = readQuery(c, TransactionQuerySchema)
     if (!query.ok) return query.response
-    return reply(c, TransactionPageSchema, money.queries.transactions(query.data))
+    return reply(c, TransactionPageSchema, money.transactions(query.data))
   })
 
   app.patch(ROUTES.transaction, async (c) => {

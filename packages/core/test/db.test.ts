@@ -53,6 +53,8 @@ describe('migrations', () => {
       'alerts',
       'balance_anchors',
       'bank_profiles',
+      'exchange_rate_fetches',
+      'exchange_rates',
       'import_runs',
       'merchant_aliases',
       'merchants',
@@ -67,6 +69,27 @@ describe('migrations', () => {
     expect(migrate(second)).toBe(MIGRATIONS.length)
     expect(second.prepare('SELECT count(*) FROM schema_migrations').pluck().get()).toBe(MIGRATIONS.length)
     second.close()
+  })
+
+  it('marks the names earlier imports made up when it adds the default-name flag', () => {
+    const db = openDatabase(join(tempDir(), 'aide.db'), key())
+    migrate(db, MIGRATIONS.slice(0, 3))
+    const insert = db.prepare(
+      `INSERT INTO accounts (id, name, institution, type, currency, created_at, updated_at) VALUES (?, ?, ?, 'checking', 'EUR', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+    insert.run('a', 'Banque Exemple', 'Banque Exemple')
+    insert.run('b', 'Banque Exemple …4417', 'Banque Exemple')
+    insert.run('c', 'Banque Exemple joint account', 'Banque Exemple')
+    insert.run('d', 'Compte courant', null)
+    migrate(db)
+    const flags = db.prepare('SELECT id, name_is_default AS d FROM accounts ORDER BY id').all()
+    expect(flags).toEqual([
+      { id: 'a', d: 1 },
+      { id: 'b', d: 1 },
+      { id: 'c', d: 0 },
+      { id: 'd', d: 0 },
+    ])
+    db.close()
   })
 
   it('applies a later migration on top of an existing database', () => {

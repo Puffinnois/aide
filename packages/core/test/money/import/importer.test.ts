@@ -290,6 +290,7 @@ describe('importStatement: accounts', () => {
     expect(first.accounts[0]?.created).toBe(true)
     const created = t.accounts.get(first.accounts[0]?.accountId as string)
     expect(created?.name).toBe('Crédit Agricole')
+    expect(created?.nameIsDefault).toBe(true)
     expect(created?.bankProfileId).toBe('fr/credit-agricole')
     // Later files of that profile go to the one account bound to it.
     expect(imported(t.run(caCsv([...rows, { date: '2026-11-21', label: 'CARTE PRESSE', amount: '-3,00' }], ''))).accounts[0]?.accountId).toBe(created?.id)

@@ -82,7 +82,11 @@ export type AccountDecision =
    * match (`evidence` set).
    */
   | { kind: 'learn'; account: Account; externalId: string; institution: string | null; evidence?: ContentEvidence }
-  | { kind: 'create'; key: string; account: { name: string; type: AccountType; currency: string; institution: string | null; externalId: string | null } }
+  | {
+      kind: 'create'
+      key: string
+      account: { name: string; nameIsDefault: boolean; type: AccountType; currency: string; institution: string | null; externalId: string | null }
+    }
   | { kind: 'ask'; candidates: string[] }
   | { kind: 'refuse'; code: 'currency-mismatch' | 'account-mismatch'; detail: string }
 
@@ -130,9 +134,17 @@ function shortNumber(n: string): string {
   return clean.length <= 4 ? clean : `…${clean.slice(-4)}`
 }
 
-function newAccountName(statement: ParsedStatement, ctx: AccountContext): string {
+/**
+ * The name of an account a statement creates: the name the file gives it (a QIF account), else one
+ * made up from the bank and the number, which the interface replaces with a label of its own.
+ */
+function newAccountName(statement: ParsedStatement, ctx: AccountContext): { name: string; nameIsDefault: boolean } {
   const parsed = statement.account.name?.trim()
-  if (parsed) return parsed.slice(0, 120)
+  if (parsed) return { name: parsed.slice(0, 120), nameIsDefault: false }
+  return { name: madeUpName(statement, ctx), nameIsDefault: true }
+}
+
+function madeUpName(statement: ParsedStatement, ctx: AccountContext): string {
   // A bank code (OFX BANKID) is no name; a bank's name is.
   const bank = statement.account.institution?.trim() || ctx.profile?.institution?.trim() || ctx.profile?.name
   const bankName = bank !== undefined && bank !== '' && !/^[0-9]+$/.test(bank) ? bank : undefined
@@ -205,22 +217,24 @@ export function resolveAccount(statement: ParsedStatement, ctx: AccountContext):
       return { kind: 'ask', candidates: unnumbered.map((a) => a.id) }
     }
     const institution = statement.account.institution ?? ctx.newAccount?.institution ?? ctx.profile?.institution ?? null
-    const name = (ctx.single ? ctx.newAccount?.name.trim().slice(0, 120) : undefined) || newAccountName(statement, ctx)
+    const given = ctx.single ? ctx.newAccount?.name.trim().slice(0, 120) : undefined
+    const named = given ? { name: given, nameIsDefault: false } : newAccountName(statement, ctx)
     return {
       kind: 'create',
       key: `${(institution ?? '').toLowerCase()}\u0000${normaliseAccountNumber(externalId)}`,
-      account: { name, type: ctx.newAccount?.type ?? type, currency, institution, externalId },
+      account: { ...named, type: ctx.newAccount?.type ?? type, currency, institution, externalId },
     }
   }
 
   if (target !== undefined) return checkCurrency(target, currency) ?? { kind: 'existing', account: target, how: 'caller' }
-  const create = (name: string, t: AccountType, institution: string | null): AccountDecision => ({
+  const create = ({ name, nameIsDefault }: { name: string; nameIsDefault: boolean }, t: AccountType, institution: string | null): AccountDecision => ({
     kind: 'create',
     key: `\u0001${name}\u0000${currency}`,
-    account: { name, type: t, currency, institution, externalId: null },
+    account: { name, nameIsDefault, type: t, currency, institution, externalId: null },
   })
   if (ctx.newAccount !== undefined) {
-    return create(ctx.newAccount.name.trim().slice(0, 120), ctx.newAccount.type ?? type, ctx.newAccount.institution ?? ctx.profile?.institution ?? null)
+    const name = ctx.newAccount.name.trim().slice(0, 120)
+    return create({ name, nameIsDefault: false }, ctx.newAccount.type ?? type, ctx.newAccount.institution ?? ctx.profile?.institution ?? null)
   }
   if (ctx.profile !== undefined) {
     const bound = ctx.accounts.filter((a) => a.bankProfileId === ctx.profile?.id && a.currency === currency)

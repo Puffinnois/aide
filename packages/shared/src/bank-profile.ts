@@ -227,6 +227,14 @@ export const CsvPreviewSchema = z.object({
   /** The first data rows. Amounts are in minor units of `currency` (two decimals when unknown). */
   rows: z.array(CsvPreviewRowSchema),
   currency: CurrencySchema.nullable(),
+  /**
+   * The whole file read this way: the transactions an import would write ("Import 61
+   * transactions"), the rows it would skip, and the money in and out, same units as the rows.
+   */
+  readableRows: z.number().int().nonnegative(),
+  skippedRows: z.number().int().nonnegative(),
+  inMinor: MinorSchema.nonnegative(),
+  outMinor: MinorSchema.nonpositive(),
 })
 export type CsvPreview = z.infer<typeof CsvPreviewSchema>
 

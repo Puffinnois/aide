@@ -12,23 +12,33 @@
 // every account when the date changes, so the kept result is current; a request on a new day
 // before the timer fires runs the account first. Recomputing per request would cost ~10 ms on
 // real data and ~100 ms at 20,000 rows; keeping it costs one result per account in memory.
-import type {
-  Account,
-  AccountCreate,
-  AccountPatch,
-  AccountSummary,
-  Alert,
-  BalanceAnchor,
-  Category,
-  CoreEvent,
-  ImportAnswers,
-  ImportResult,
-  ImportSummary,
-  MerchantPatch,
-  MerchantSummary,
-  Recurring,
-  Settings,
-  Transaction,
+import {
+  convertMinor,
+  canConvert,
+  ratesFor,
+  type Account,
+  type AccountCreate,
+  type AccountPatch,
+  type AccountList,
+  type AccountSummary,
+  type Alert,
+  type BalanceAnchor,
+  type Category,
+  type CombinedEstimateResponse,
+  type CombinedTotal,
+  type ConvertedTotals,
+  type ExchangeRates,
+  type CoreEvent,
+  type ImportAnswers,
+  type ImportResult,
+  type ImportSummary,
+  type MerchantPatch,
+  type MerchantSummary,
+  type Recurring,
+  type Settings,
+  type Transaction,
+  type TransactionPage,
+  type TransactionQuery,
 } from '@aide/shared'
 import type { Db } from '../db/open.js'
 import type { Clock } from '../clock.js'
@@ -48,6 +58,10 @@ export interface MoneyServiceDeps {
   emit: (event: CoreEvent) => void
   /** Called when dataMode may have changed; the caller compares and announces. */
   onAccountsChanged?: () => void
+  /** The stored exchange rates, for figures in the display currency. None: nothing is converted. */
+  rates?: () => ExchangeRates | null
+  /** The set of currencies to convert may have changed: an account added or removed, or the display currency. */
+  onCurrenciesChanged?: () => void
   log: (line: string) => void
 }
 
@@ -122,7 +136,7 @@ export class MoneyService {
     if (accountsChanged.length > 0) this.emit({ type: 'accounts.changed', accountIds: accountsChanged })
     if (newProfiles.length > 0) this.emit({ type: 'bank-profiles.changed', profileIds: newProfiles })
     this.analyse(accountsToAnalyse(result))
-    if (result.accounts.some((a) => a.created)) this.deps.onAccountsChanged?.()
+    if (result.accounts.some((a) => a.created)) this.accountsAddedOrRemoved()
     if (newProfiles.length > 0) this.notifyResolvable('profiles')
     else if (input.source === 'upload') this.notifyResolvable('imported')
     return result
@@ -207,7 +221,7 @@ export class MoneyService {
     )
     this.emit({ type: 'accounts.changed', accountIds: [account.id] })
     this.analyse([account.id])
-    this.deps.onAccountsChanged?.()
+    this.accountsAddedOrRemoved()
     return this.accountSummary(account.id) as AccountSummary
   }
 
@@ -215,7 +229,9 @@ export class MoneyService {
     const before = this.stores.accounts.get(accountId)
     if (before === undefined) return fail('not-found')
     const next: Parameters<MoneyStores['accounts']['update']>[1] = {}
-    if (patch.name !== undefined) next.name = patch.name
+    // null: no name of the user's own any more. The stored text stays; the interface shows its label.
+    if (patch.name === null) next.nameIsDefault = true
+    else if (patch.name !== undefined) next.name = patch.name
     if (patch.type !== undefined) next.type = patch.type
     if (patch.institution !== undefined) next.institution = patch.institution
     this.stores.accounts.update(accountId, next, this.deps.clock.now())
@@ -240,7 +256,7 @@ export class MoneyService {
     if (hadSeries) this.emit({ type: 'recurring.changed', accountIds })
     if (hadAlerts) this.emit({ type: 'alerts.changed', accountIds })
     if (merchants.length > 0) this.emit({ type: 'merchants.changed', merchantIds: merchants })
-    this.deps.onAccountsChanged?.()
+    this.accountsAddedOrRemoved()
     return { ok: true, value: { accountId, transactionsDeleted } }
   }
 
@@ -253,12 +269,94 @@ export class MoneyService {
     return { ok: true, value: { anchor, account: this.accountSummary(accountId) as AccountSummary } }
   }
 
+  // Combined figures in the display currency (spec §7.8). They read the stored rates and never
+  // fetch: an account whose currency has no rate is left out and named.
+
+  accountList(): AccountList {
+    const items = this.accountSummaries()
+    return { items, total: this.combinedTotal(items) }
+  }
+
+  /** The monthly estimate of every account together. */
+  combinedEstimate(): CombinedEstimateResponse {
+    const { display, rates } = this.conversion()
+    const accounts = this.stores.accounts.list()
+    const byCurrency = new Map<string, { income: number; lines: Map<Category, { monthly: number; fixed: number }> }>()
+    const included: CombinedEstimateResponse['accounts'] = []
+    const leftOut: CombinedEstimateResponse['leftOut'] = []
+    let committedCount = 0
+    let averageDays: number | null = null
+    for (const account of accounts) {
+      if (!canConvert(account.currency, display, rates)) {
+        leftOut.push({ accountId: account.id, currency: account.currency, reason: 'no-rate' })
+        continue
+      }
+      const analysis = this.analysisFor(account.id)
+      if (analysis === undefined) continue
+      const { estimate } = analysis
+      included.push({ accountId: account.id, currency: account.currency, converted: account.currency !== display })
+      let group = byCurrency.get(account.currency)
+      if (group === undefined) byCurrency.set(account.currency, (group = { income: 0, lines: new Map() }))
+      group.income += estimate.incomeMinor
+      for (const l of estimate.lines) {
+        const sum = group.lines.get(l.category) ?? { monthly: 0, fixed: 0 }
+        sum.monthly += l.monthlyMinor
+        sum.fixed += l.fixedMinor
+        group.lines.set(l.category, sum)
+      }
+      committedCount += estimate.committedCount
+      if (estimate.averageDays !== null) averageDays = Math.max(averageDays ?? 0, estimate.averageDays)
+    }
+    // Summed per currency first and converted once per currency and category, so rounding
+    // happens as rarely as possible; the totals are then the sums of the lines shown.
+    let incomeMinor = 0
+    const lines = new Map<Category, { monthly: number; fixed: number }>()
+    for (const [currency, group] of byCurrency) {
+      const convert = (n: number) => convertMinor(n, currency, display, rates) ?? 0
+      incomeMinor += convert(group.income)
+      for (const [category, sum] of group.lines) {
+        const line = lines.get(category) ?? { monthly: 0, fixed: 0 }
+        line.monthly += convert(sum.monthly)
+        line.fixed += convert(sum.fixed)
+        lines.set(category, line)
+      }
+    }
+    const sorted = [...lines]
+      .map(([category, l]) => ({ category, monthlyMinor: l.monthly, fixedMinor: l.fixed }))
+      .filter((l) => l.monthlyMinor > 0)
+      .sort((a, b) => b.monthlyMinor - a.monthlyMinor || (a.category < b.category ? -1 : 1))
+    const spendMinor = sorted.reduce((n, l) => n + l.monthlyMinor, 0)
+    const committedMinor = sorted.reduce((n, l) => n + l.fixedMinor, 0)
+    return {
+      currency: display,
+      rates: this.ratesShown(rates, accounts.map((a) => a.currency), display),
+      today: this.deps.clock.today(),
+      incomeMinor,
+      spendMinor,
+      committedMinor,
+      committedCount,
+      dayToDayMinor: spendMinor - committedMinor,
+      averageDays,
+      lines: sorted,
+      accounts: included,
+      leftOut,
+    }
+  }
+
   // Transactions
 
-  setTransactionCategory(transactionId: string, category: Category): Outcome<Transaction> {
+  transactions(query: TransactionQuery): TransactionPage {
+    const page = this.queries.transactions(query)
+    return { ...page, combined: this.convertTotals(page.totals) }
+  }
+
+  /** null withdraws the user's choice (an undo): the merchant's category applies again. */
+  setTransactionCategory(transactionId: string, category: Category | null): Outcome<Transaction> {
     const before = this.stores.transactions.get(transactionId)
     if (before === undefined) return fail('not-found')
-    const after = this.stores.transactions.setCategory(transactionId, category) as Transaction
+    const after = (
+      category === null ? this.stores.transactions.clearCategory(transactionId) : this.stores.transactions.setCategory(transactionId, category)
+    ) as Transaction
     this.emit({ type: 'transactions.changed', accountIds: [after.accountId] })
     this.analyse([after.accountId])
     return { ok: true, value: after }
@@ -350,6 +448,70 @@ export class MoneyService {
   /** The settings the analysis reads changed: every account is run again. */
   settingsChanged(before: Pick<Settings, 'safetyBufferMinor' | 'displayCurrency'>, after: Pick<Settings, 'safetyBufferMinor' | 'displayCurrency'>): void {
     if (before.safetyBufferMinor !== after.safetyBufferMinor || before.displayCurrency !== after.displayCurrency) this.analyseAll()
+    if (before.displayCurrency !== after.displayCurrency) this.deps.onCurrenciesChanged?.()
+  }
+
+  private conversion(): { display: string; rates: ExchangeRates | null } {
+    return { display: this.deps.settings().displayCurrency, rates: this.deps.rates?.() ?? null }
+  }
+
+  /**
+   * The rates a combined figure shows: those of every currency concerned, whether or not it was
+   * counted (the interface converts a balance being typed in with them). Null when every
+   * currency is the display currency, or no rates are stored.
+   */
+  private ratesShown(rates: ExchangeRates | null, currencies: readonly string[], display: string): ExchangeRates | null {
+    if (rates === null || currencies.every((c) => c === display)) return null
+    return ratesFor(rates, [...currencies, display])
+  }
+
+  private combinedTotal(accounts: readonly AccountSummary[]): CombinedTotal {
+    const { display, rates } = this.conversion()
+    const counted: CombinedTotal['accounts'] = []
+    const leftOut: CombinedTotal['leftOut'] = []
+    let amountMinor = 0
+    for (const a of accounts) {
+      if (a.balance === null) {
+        leftOut.push({ accountId: a.id, currency: a.currency, reason: 'no-balance' })
+        continue
+      }
+      // A card's balance is what is owed, negative: it lowers the total as a debt does.
+      const converted = convertMinor(a.balance.amountMinor, a.currency, display, rates)
+      if (converted === undefined) {
+        leftOut.push({ accountId: a.id, currency: a.currency, reason: 'no-rate' })
+        continue
+      }
+      amountMinor += converted
+      counted.push({ accountId: a.id, currency: a.currency, balanceMinor: a.balance.amountMinor, amountMinor: converted, converted: a.currency !== display })
+    }
+    return { currency: display, rates: this.ratesShown(rates, accounts.map((a) => a.currency), display), amountMinor, accounts: counted, leftOut }
+  }
+
+  private convertTotals(totals: TransactionPage['totals']): ConvertedTotals {
+    const { display, rates } = this.conversion()
+    let inMinor = 0
+    let outMinor = 0
+    const convertedCurrencies: string[] = []
+    const leftOutCurrencies: string[] = []
+    for (const t of totals) {
+      const i = convertMinor(t.inMinor, t.currency, display, rates)
+      const o = convertMinor(t.outMinor, t.currency, display, rates)
+      if (i === undefined || o === undefined) {
+        leftOutCurrencies.push(t.currency)
+        continue
+      }
+      inMinor += i
+      outMinor += o
+      if (t.currency !== display) convertedCurrencies.push(t.currency)
+    }
+    return {
+      currency: display,
+      rates: this.ratesShown(rates, totals.map((t) => t.currency), display),
+      inMinor,
+      outMinor,
+      convertedCurrencies,
+      leftOutCurrencies,
+    }
   }
 
   private summary(account: Account, today: string, stats: AccountStats | undefined): AccountSummary {
@@ -362,13 +524,20 @@ export class MoneyService {
           : { date: balance.date, amountMinor: balance.amountMinor, anchorDate: balance.anchor.date, anchorSource: balance.anchor.source },
       firstTransactionDate: stats?.first ?? null,
       lastTransactionDate: stats?.last ?? null,
+      lastDataDate: this.queries.lastDataDate(account.id, today),
       transactionCount: stats?.count ?? 0,
+      numberEnding: numberEnding(account.externalId),
     }
   }
 
   private runOptions(): RunOptions {
     const { safetyBufferMinor, displayCurrency } = this.deps.settings()
     return { today: this.deps.clock.today(), now: this.deps.clock.now(), settings: { safetyBufferMinor, displayCurrency } }
+  }
+
+  private accountsAddedOrRemoved(): void {
+    this.deps.onAccountsChanged?.()
+    this.deps.onCurrenciesChanged?.()
   }
 
   private userProfileIds(): Set<string> {
@@ -388,6 +557,12 @@ export class MoneyService {
   private emit(event: CoreEvent): void {
     this.deps.emit(event)
   }
+}
+
+/** The last four letters or digits of an account number, for "••• 4417". */
+export function numberEnding(externalId: string | null): string | null {
+  const plain = (externalId ?? '').replace(/[^0-9A-Za-z]/g, '')
+  return plain === '' ? null : plain.slice(-4)
 }
 
 /** The API's answers in the importer's terms. */

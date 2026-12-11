@@ -21,6 +21,18 @@ type CoreMessage =
   | { type: 'ready'; port: number; token: string }
   | { type: 'error'; code: string; message: string }
 
+/**
+ * The shell's environment minus its own AIDE_ variables: the core gets only the ones the shell
+ * sets on purpose, never a stray one from the user's shell.
+ */
+export function inheritedEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith('AIDE_')) env[name] = value
+  }
+  return env
+}
+
 const READY_TIMEOUT_MS = 30_000
 const SHUTDOWN_TIMEOUT_MS = 5_000
 
@@ -117,8 +129,12 @@ export class CoreProcess extends EventEmitter<CoreEvents> {
     )
   }
 
-  /** Asks the core to shut down, and kills it if it has not exited in time. */
-  async stop(): Promise<void> {
+  /**
+   * Asks the core to shut down, and kills it if it has not exited within `timeoutMs`. The core
+   * stops its watcher first, which lets the file being imported finish, then closes the database
+   * (packages/core/src/main.ts, shutdown).
+   */
+  async stop(timeoutMs = SHUTDOWN_TIMEOUT_MS): Promise<void> {
     this.#stopping = true
     const child = this.#child
     if (!child) return
@@ -126,7 +142,7 @@ export class CoreProcess extends EventEmitter<CoreEvents> {
       const timer = setTimeout(() => {
         child.kill()
         resolve()
-      }, SHUTDOWN_TIMEOUT_MS)
+      }, timeoutMs)
       child.once('exit', () => {
         clearTimeout(timer)
         resolve()

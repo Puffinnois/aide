@@ -358,6 +358,11 @@ describe('previewCsv', () => {
           { line: 4, cells: ['bad', 'B', '1,00', '', ''], problem: 'date-invalid' },
         ],
         currency: 'EUR',
+        // The whole file, past the two rows shown: what the import would write and skip.
+        readableRows: 2,
+        skippedRows: 1,
+        inMinor: 200,
+        outMinor: -100,
       },
     })
     const { currency: _, ...noCurrency } = french

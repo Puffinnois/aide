@@ -198,7 +198,7 @@ export class StatementImporter {
     if (callerUses > 1) return fail({ code: 'accounts-ambiguous', detail: 'several statements without an account number' }, read.format)
     const asks = decisions.flatMap((d) => (d.kind === 'ask' ? d.candidates : []))
     if (decisions.some((d) => d.kind === 'ask')) {
-      return { status: 'needs-input', needs: ['account'], format: read.format, accountCandidates: [...new Set(asks)], bankProfileId }
+      return { status: 'needs-input', needs: ['account'], format: read.format, accountCandidates: [...new Set(asks)], dates: dateSpan(read.statements), bankProfileId }
     }
 
     try {
@@ -259,7 +259,7 @@ export class StatementImporter {
     const base = { ...(maxBytes === undefined ? {} : { maxBytes }), ...(currency === undefined ? {} : { currency }) }
     const format = detectFormat(bytes)
     const needs = (list: ImportNeed[], f: ImportFormat | null, profileId: string | null = null): Early => ({
-      result: { status: 'needs-input', needs: list, format: f, accountCandidates: [], bankProfileId: profileId },
+      result: { status: 'needs-input', needs: list, format: f, accountCandidates: [], dates: null, bankProfileId: profileId },
     })
 
     if (format !== 'csv') {
@@ -528,4 +528,17 @@ function chronological(statement: ParsedStatement): (IncomingRow & { line?: numb
 /** Imports one statement file with a fresh importer. See StatementImporter.import. */
 export function importStatement(db: Db, bytes: Uint8Array, options: ImportOptions): ImportResult {
   return new StatementImporter(db).import(bytes, options)
+}
+
+/** The booking dates a file covers, for "dates follow on"; null without a transaction. */
+function dateSpan(statements: readonly ParsedStatement[]): { first: string; last: string } | null {
+  let first: string | undefined
+  let last: string | undefined
+  for (const s of statements) {
+    for (const t of s.transactions) {
+      if (first === undefined || t.date < first) first = t.date
+      if (last === undefined || t.date > last) last = t.date
+    }
+  }
+  return first === undefined || last === undefined ? null : { first, last }
 }

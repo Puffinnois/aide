@@ -22,6 +22,11 @@ export const ImportSettingsSchema = z.object({
   watch: z.boolean(),
   /** The optional second folder, absolute, or null. */
   extraFolder: FolderPath.nullable(),
+  /**
+   * The user's Downloads folder, absolute, when it exists: what "Also watch Downloads" sets as
+   * `extraFolder` (the toggle is on when the two are equal). Null when there is none.
+   */
+  downloadsFolder: FolderPath.nullable(),
 })
 export type ImportSettings = z.infer<typeof ImportSettingsSchema>
 

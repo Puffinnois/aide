@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money, first launch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--panel:#151517;--panel-2:#1c1c1f;--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--sk:rgba(255,255,255,.06)}
+.t-light{--bg:#f6f6f3;--panel:#fff;--panel-2:#f6f6f3;--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--sk:rgba(11,11,11,.06)}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sk{background:var(--sk);border-radius:8px}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; min-height: 100vh; padding: 36px; box-sizing: border-box">
+  <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+    <header>
+      <h1 style="margin: 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Money</h1>
+      <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2); max-width: 62ch">Nothing imported yet. One statement file from your bank is enough to see your balance, what comes back every month, and where the next 30 days are heading.</p>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px">
+      <section aria-labelledby="h-start" style="flex: 999 1 520px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px">
+        <h2 id="h-start" style="margin: 0; font: 600 17px/1.35 Inter">Import your first statement</h2>
+        <div style="margin-top: 16px; border: 2px dashed var(--line-strong); border-radius: 16px; padding: 36px 20px; text-align: center">
+          <div style="font-weight: 600">Drop a file here, or anywhere on the window</div>
+          <p style="margin: 6px auto 16px; color: var(--text-2); max-width: 48ch">OFX, QFX, CAMT.053, QIF or CSV, as your bank's website exports them. The file stays on this computer.</p>
+          <a href="Import.dc.html" class="btn btn-p">Choose a file</a>
+        </div>
+        <ol style="margin: 20px 0 0; padding-left: 20px; color: var(--text-2); display: flex; flex-direction: column; gap: 6px">
+          <li>In your bank's website, look for <strong style="color: var(--text)">Export</strong> or <strong style="color: var(--text)">Download transactions</strong>. OFX is best: it carries the balance.</li>
+          <li>Pick the last three months or more. Recurring payments need a few occurrences to be recognised.</li>
+          <li>Next time, save the file into <strong style="color: var(--text)">~/Aide/Import</strong> and it is imported without a click.</li>
+        </ol>
+      </section>
+      <aside aria-labelledby="h-sample" style="flex: 1 1 300px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+        <h2 id="h-sample" style="margin: 0; font: 600 17px/1.35 Inter">Look around first</h2>
+        <p style="margin: 0; color: var(--text-2)">Sample data shows every part of Aide with an invented household. It is labelled everywhere and disappears when you import a real file.</p>
+        <div><button class="btn">Explore with sample data</button></div>
+      </aside>
+    </div>
+
+    <section aria-label="What appears after an import" aria-busy="true" style="background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px">
+      <div style="font: 600 13px Inter; color: var(--muted); margin-bottom: 14px">After your first import, this page shows</div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px">
+        <div><div class="sk" style="height: 12px; width: 60%"></div><div class="sk" style="height: 28px; width: 80%; margin-top: 10px"></div><div style="font-size: 12.5px; color: var(--muted); margin-top: 8px">Your balances</div></div>
+        <div><div class="sk" style="height: 12px; width: 60%"></div><div class="sk" style="height: 28px; width: 70%; margin-top: 10px"></div><div style="font-size: 12.5px; color: var(--muted); margin-top: 8px">Committed each month</div></div>
+        <div><div class="sk" style="height: 12px; width: 60%"></div><div class="sk" style="height: 28px; width: 75%; margin-top: 10px"></div><div style="font-size: 12.5px; color: var(--muted); margin-top: 8px">Day-to-day spend</div></div>
+        <div><div class="sk" style="height: 12px; width: 60%"></div><div class="sk" style="height: 28px; width: 65%; margin-top: 10px"></div><div style="font-size: 12.5px; color: var(--muted); margin-top: 8px">Alerts that need you</div></div>
+      </div>
+      <div class="sk" style="height: 160px; margin-top: 20px; border-radius: 12px"></div>
+      <div style="font-size: 12.5px; color: var(--muted); margin-top: 8px">A 30-day forecast with its lowest point</div>
+    </section>
+    <p style="margin: 0; font-size: 13px; color: var(--muted)">The grey shapes are also the loading state: while an import runs, the parts appear in their final place.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

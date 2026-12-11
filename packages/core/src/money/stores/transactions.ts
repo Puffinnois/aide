@@ -251,6 +251,17 @@ export class TransactionStore {
     return this.get(id)
   }
 
+  /** Withdraws the user's choice: the transaction takes its merchant's category again, as an import gives it. */
+  clearCategory(id: string): Transaction | undefined {
+    this.db
+      .prepare(`
+        UPDATE transactions SET category_by_user = 0,
+          category = coalesce((SELECT m.category FROM merchants m WHERE m.id = transactions.merchant_id), 'other')
+        WHERE id = ?`)
+      .run(id)
+    return this.get(id)
+  }
+
   /**
    * Applies a merchant's category to its transactions, except those the user categorised one by
    * one. Returns how many actually changed, so a repeat applies nothing and counts zero.

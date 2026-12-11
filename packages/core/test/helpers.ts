@@ -59,13 +59,16 @@ export function randomKey(): string {
 
 /**
  * A core on a fresh data folder, with its import folder in a temporary folder too (never the
- * user's ~/Aide/Import) and its log silenced.
+ * user's ~/Aide/Import), no Downloads folder (never the user's), no exchange-rate fetch unless a
+ * test passes a fake one, and its log silenced.
  */
 export async function startTestCore(options: Partial<CoreOptions> = {}): Promise<CoreHandle & { base: string }> {
   const core = await startCore({
     dataDir: options.dataDir ?? tempDir(),
     dbKey: randomKey(),
     importFolder: join(tempDir(), 'Import'),
+    downloadsFolder: null,
+    fetch: null,
     log: () => {},
     ...options,
   })

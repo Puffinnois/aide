@@ -1,0 +1,98 @@
+# Packaging for the desktop app (spec §12.1). It lives in packages/shell because that package is
+# the app: its package.json names the entry point, the product name, the version and the runtime
+# dependencies (the core and shared), which is what electron-builder packs. Run it from the
+# repository root with `npm run dist:win` (or `npm run dist:dir` for an unpacked folder), after
+# `npm run build`.
+appId: com.yhabie.aide
+productName: Aide
+copyright: Copyright © Aide contributors. AGPL-3.0-or-later.
+
+# The asar's package.json is named aide rather than @aide/shell, so names derived from it are plain:
+# the updater's cache is %LOCALAPPDATA%\aide-updater. The data folder comes from productName.
+extraMetadata:
+  name: aide
+
+directories:
+  # dist/ is the TypeScript output, so the packages go elsewhere (release/ is ignored by git).
+  output: release
+  buildResources: build-resources
+
+# The interface is bundled by Vite and the core is built by tsc, so the asar holds built files and
+# the core's production dependencies only. @aide/ui is a dev dependency of the shell: its built
+# files go in the resources (below), never its node_modules.
+files:
+  - dist/**
+  - assets/**
+  - package.json
+  - '!**/*.map'
+  - '!**/*.tsbuildinfo'
+  # Type declarations and TypeScript sources that some packages ship (zod: 4 MB); nothing loads them.
+  - '!**/*.{d.ts,d.mts,d.cts}'
+  - '!**/node_modules/**/*.{ts,mts,cts}'
+  # The workspace packages need their dist/ and package.json only.
+  - '!**/node_modules/@aide/*/{scripts,src,test}{,/**}'
+  - '!**/node_modules/@aide/*/tsconfig*.json'
+  # better-sqlite3-multiple-ciphers ships its C sources and the prebuilt binaries of every
+  # platform; the app loads the one for the platform it was packaged for and never compiles.
+  - '!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}{,/**}'
+  - '!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/*.node'
+  - '**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/${platform}-${arch}.node'
+  # Headers for compiling, a dependency of the above.
+  - '!**/node_modules/node-addon-api{,/**}'
+
+# Native modules load from disk, not from inside the asar. Both ship Node-API prebuilt binaries,
+# so they run under Electron as they are (npmRebuild: false).
+asarUnpack:
+  - '**/*.node'
+  - '**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/**'
+  - '**/node_modules/@node-rs/argon2-*/**'
+
+extraResources:
+  # The shipped bank profiles; the shell passes this folder to the core (AIDE_PROFILES_DIR).
+  - from: ../../profiles
+    to: profiles
+    filter: ['*/*.json']
+  # The built interface, served by the core (AIDE_UI_DIR).
+  - from: ../ui/dist
+    to: ui
+  # The invented statement the packaged self-test imports (src/self-test.ts).
+  - from: self-test
+    to: self-test
+
+npmRebuild: false
+
+win:
+  executableName: Aide
+  # electron-builder turns the 512 px PNG into the .ico for the app, the installer and the shortcuts.
+  icon: assets/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  artifactName: Aide-Setup-${version}.${ext}
+  shortcutName: Aide
+  uninstallDisplayName: Aide
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  oneClick: false
+  # The install-mode page offers "Only for me", selected, which installs under
+  # %LOCALAPPDATA%\Programs\Aide without admin rights; "Anyone who uses this computer" asks for them.
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # The uninstaller removes the program, its shortcuts and its registry entries, and keeps
+  # %APPDATA%\Aide, the encrypted database included: deleting it is the user's call (§12.1).
+  deleteAppDataOnUninstall: false
+
+# Linux and macOS packages come later (§12.1). This section only lets `npm run dist:dir` build an
+# unpacked Linux app for checking what is packed and running the self-test locally.
+linux:
+  executableName: aide
+  icon: assets/icon.png
+  target: [dir]
+
+publish:
+  provider: github
+  owner: Puffinnois
+  repo: aide
+  releaseType: draft

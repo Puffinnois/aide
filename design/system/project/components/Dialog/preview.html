@@ -1,0 +1,25 @@
+<!-- @dsCard group="Overlays" height=520 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog — preview</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@500..700&display=swap"></head>
+<body class="aide">
+<div class="stack">
+<div class="scrim">
+  <div class="dialog" role="dialog" aria-labelledby="d1">
+    <h3 id="d1">Set today’s balance</h3>
+    <p>Current account ••• 4417 came from a file without a balance. Type what your bank shows today; Aide works out the past from your transactions.</p>
+    <div class="field" style="width:100%"><span class="label">Balance today</span><span class="input">1,820.00</span></div>
+    <div class="dialog-actions"><button class="btn">Cancel</button><button class="btn primary">Save balance</button></div>
+  </div>
+</div>
+<div class="scrim">
+  <div class="dialog" role="alertdialog" aria-labelledby="d2">
+    <h3 id="d2">Remove Visa ••• 4510?</h3>
+    <p>Its 212 transactions, balances and alerts are deleted from Aide. This cannot be undone. Your statement files are not touched, so importing them again brings the account back.</p>
+    <span class="checkbox"><span class="checkbox-box"></span>I understand the transactions are deleted</span>
+    <div class="dialog-actions"><button class="btn">Keep the account</button><button class="btn danger" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Remove account</button></div>
+  </div>
+</div>
+</div>
+</body>
+</html>

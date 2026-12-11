@@ -1,0 +1,149 @@
+/*
+ * Design tokens, from design/system/project/tokens.json (checked by tokens.test.ts: every token
+ * there must be here with the same value). This is the only file in src/ that may hold a
+ * literal colour; everything else uses these variables.
+ */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0a0b;
+  --side: #0f0f11;
+  --panel: #151517;
+  --panel-2: #1c1c1f;
+  --hover: rgba(255,255,255,0.045);
+  --line: rgba(255,255,255,0.08);
+  --line-strong: rgba(255,255,255,0.22);
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --muted: #8b8983;
+  --accent: #8f8cf9;
+  --accent-ink: #0d0d12;
+  --accent-soft: rgba(143,140,249,0.14);
+  --critical: #e66767;
+  --critical-soft: rgba(208,59,59,0.14);
+  --warning: #fab219;
+  --warning-soft: rgba(250,178,25,0.12);
+  --good: #0ca30c;
+  --series: #3987e5;
+  --series-soft: #184f95;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,0.03), 0 12px 32px -18px rgba(0,0,0,0.8);
+  --shadow-overlay: 0 30px 80px -20px rgba(0,0,0,0.7);
+  --scrim: rgba(0,0,0,0.5);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --side: #f0efeb;
+  --panel: #ffffff;
+  --panel-2: #f6f6f3;
+  --hover: rgba(11,11,11,0.04);
+  --line: rgba(11,11,11,0.09);
+  --line-strong: rgba(11,11,11,0.3);
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #6f6d67;
+  --accent: #5a50d6;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(90,80,214,0.1);
+  --critical: #c22f2f;
+  --critical-soft: rgba(208,59,59,0.09);
+  --warning: #8f6200;
+  --warning-soft: rgba(250,178,25,0.16);
+  --good: #007800;
+  --series: #2a78d6;
+  --series-soft: #86b6ef;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --shadow-card: 0 1px 2px rgba(11,11,11,0.04), 0 10px 28px -20px rgba(11,11,11,0.25);
+  --shadow-overlay: 0 30px 80px -24px rgba(11,11,11,0.35);
+  --scrim: rgba(11,11,11,0.32);
+}
+
+:root {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", "Inter Variable", Inter, system-ui, sans-serif;
+  --type-display: 600 34px/1.15 var(--font-display);
+  --type-display-size: 34px;
+  --type-display-tracking: -0.03em;
+  --type-figure: 600 38px/1.15 var(--font-display);
+  --type-figure-size: 38px;
+  --type-figure-tracking: -0.03em;
+  --type-figure-sm: 600 25px/1.2 var(--font-display);
+  --type-figure-sm-size: 25px;
+  --type-figure-sm-tracking: -0.025em;
+  --type-title: 600 17px/1.35 var(--font-sans);
+  --type-title-size: 17px;
+  --type-title-tracking: -0.01em;
+  --type-large: 400 16px/1.4 var(--font-sans);
+  --type-large-size: 16px;
+  --type-large-tracking: normal;
+  --type-lede: 400 15.5px/1.5 var(--font-sans);
+  --type-lede-size: 15.5px;
+  --type-lede-tracking: normal;
+  --type-body: 400 14.5px/1.5 var(--font-sans);
+  --type-body-size: 14.5px;
+  --type-body-tracking: normal;
+  --type-body-strong: 600 14.5px/1.5 var(--font-sans);
+  --type-body-strong-size: 14.5px;
+  --type-body-strong-tracking: normal;
+  --type-small: 400 13.5px/1.5 var(--font-sans);
+  --type-small-size: 13.5px;
+  --type-small-tracking: normal;
+  --type-caption: 400 12.5px/1.45 var(--font-sans);
+  --type-caption-size: 12.5px;
+  --type-caption-tracking: normal;
+  --type-overline: 650 11.5px/1.4 var(--font-sans);
+  --type-overline-size: 11.5px;
+  --type-overline-tracking: 0.06em;
+  --type-card-heading: 600 13px/1.4 var(--font-sans);
+  --type-card-heading-size: 13px;
+  --type-card-heading-tracking: 0.01em;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 18px;
+  --space-6: 20px;
+  --space-1-5: 6px;
+  --space-2-5: 10px;
+  --space-3-5: 14px;
+  --space-7: 24px;
+  --space-8: 28px;
+  --space-9: 36px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-pill: 999px;
+  /* Sizes: control heights, recurring component dimensions, chart text, narrow-width display sizes. */
+  --size-control: 36px;
+  --size-control-sm: 30px;
+  --size-control-xs: 24px;
+  --size-icon-tile: 34px;
+  --size-sidebar: 236px;
+  --size-content: 1180px;
+  --size-content-narrow: 760px;
+  --size-chart-text: 11px;
+  --size-display-narrow: 27px;
+  --size-figure-narrow: 30px;
+  --size-figure-sm-narrow: 22px;
+  /* Motion: hover and press, then panels and views entering (at most 300ms, none under reduced motion). */
+  --motion-fast: 150ms;
+  --motion-panel: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Sender avatars: one fill per name hash, white initials at 4.5:1 or more. */
+  --avatar-ink: #ffffff;
+  --avatar-1: #713333;
+  --avatar-2: #716133;
+  --avatar-3: #527133;
+  --avatar-4: #337142;
+  --avatar-5: #337171;
+  --avatar-6: #334271;
+  --avatar-7: #523371;
+  --avatar-8: #713361;
+}

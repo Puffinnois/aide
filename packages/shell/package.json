@@ -2,24 +2,32 @@
   "name": "@aide/shell",
   "productName": "Aide",
   "version": "0.1.0",
+  "description": "A personal secretary that runs on your own computer",
+  "author": "Aide contributors",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && tsc -p tsconfig.renderer.json && node -e \"require('fs').cpSync('src/renderer/unlock.html','dist/renderer/unlock.html')\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run",
     "start": "electron .",
     "dev": "node scripts/dev.mjs",
-    "e2e": "npm run build && node test/e2e.mjs"
+    "e2e": "npm run build && node test/e2e.mjs",
+    "dist:dir": "node scripts/electron-builder.mjs --dir --publish never",
+    "dist:win": "node scripts/electron-builder.mjs --win --publish never",
+    "dist:update-test": "node scripts/update-test-build.mjs"
   },
   "dependencies": {
     "@aide/core": "*",
     "@aide/shared": "*",
-    "@aide/ui": "^0.1.0"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
+    "@aide/ui": "^0.1.0",
     "electron": "^45.7.0",
-    "playwright-core": "^1.65.2"
+    "electron-builder": "^26.18.1",
+    "playwright-core": "^1.66.0"
   }
 }

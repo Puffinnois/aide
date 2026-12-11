@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command palette, update, import settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--side:#0f0f11;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--good:#0ca30c;--overlay:0 30px 80px -20px rgba(0,0,0,.7)}
+.t-light{--bg:#f6f6f3;--side:#f0efeb;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--good:#007800;--overlay:0 30px 80px -24px rgba(11,11,11,.35)}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.cap{font:650 11.5px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.opt{display:flex;gap:12px;align-items:center;padding:9px 12px;border-radius:10px}
+kbd{font:500 11.5px Inter;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; min-height: 100vh; padding: 36px; box-sizing: border-box">
+  <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start">
+
+    <section aria-labelledby="h-pal" style="flex: 1 1 520px; min-width: 0">
+      <h2 id="h-pal" class="cap" style="margin: 0 0 12px">Command palette · Ctrl K</h2>
+      <div role="dialog" aria-label="Command palette" style="background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--overlay); overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line)">
+          <input aria-label="Search or act" value="imp" style="flex: 1; background: transparent; border: 0; outline: none; color: var(--text); font: 400 16px Inter">
+          <kbd>Esc</kbd>
+        </div>
+        <div role="listbox" style="padding: 8px">
+          <div class="cap" style="padding: 6px 12px">Actions</div>
+          <div role="option" aria-selected="true" class="opt" style="background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent)"><span style="flex: 1"><strong>Import a statement…</strong></span><kbd>Enter</kbd></div>
+          <div role="option" class="opt"><span style="flex: 1">Import the file waiting in the import folder</span><span style="font-size: 12.5px; color: var(--muted)">export-2026-12-09.csv</span></div>
+          <div role="option" class="opt"><span style="flex: 1">Set the import folder</span><span style="font-size: 12.5px; color: var(--muted)">Settings</span></div>
+          <div class="cap" style="padding: 10px 12px 6px">Go to</div>
+          <div role="option" class="opt"><span style="flex: 1">Imports history</span><span style="font-size: 12.5px; color: var(--muted)">Money</span></div>
+          <div role="option" class="opt"><span style="flex: 1">Transactions matching "imp"</span><span style="font-size: 12.5px; color: var(--muted)">3 results</span></div>
+        </div>
+        <div style="display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted)"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span>Also: add a balance, go to an account, switch theme</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-upd" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <h2 id="h-upd" class="cap" style="margin: 0">Update ready</h2>
+      <div style="background: var(--side); border: 1px solid var(--line); border-radius: 16px; padding: 14px; width: 236px; box-sizing: border-box">
+        <div style="font-size: 12.5px; color: var(--muted); margin-bottom: 8px">Bottom of the sidebar</div>
+        <div style="background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px">
+          <div style="display: flex; gap: 8px; align-items: center"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 999px; background: var(--accent)"></span><strong style="font-size: 13.5px">Aide 0.3.0 is ready</strong></div>
+          <p style="margin: 4px 0 10px; font-size: 12.5px; color: var(--text-2)">Downloaded and checked. Installs when you restart; your data stays.</p>
+          <button class="btn btn-p" style="width: 100%; justify-content: center">Update and restart</button>
+          <button class="btn btn-g" style="width: 100%; justify-content: center; min-height: 30px; font-size: 12.5px">What's new</button>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--muted); max-width: 46ch">Nothing shows while checking or downloading, and a failed check is silent. The card appears only when an update is downloaded and verified, and nothing installs until this button. The tray menu gets the same item.</p>
+      <div style="background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; gap: 10px; align-items: center">
+        <span style="font-size: 13.5px; flex: 1">Closing the importer and the database, then restarting…</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--muted)">Shown for the second or two before the installer takes over.</p>
+    </section>
+
+    <section aria-labelledby="h-set" style="flex: 1 1 100%; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px">
+      <h2 id="h-set" style="margin: 0 0 4px; font: 600 17px/1.35 Inter">Settings · Importing</h2>
+      <p style="margin: 0 0 14px; color: var(--text-2)">Statement files saved here are imported without a click, then moved to an Imported subfolder.</p>
+      <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap">
+        <div style="flex: 1 1 280px; min-width: 0"><div style="font-weight: 600">Import folder</div><div style="font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums">C:\Users\you\Aide\Import</div></div>
+        <button class="btn">Open</button><button class="btn">Change…</button>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap">
+        <div style="flex: 1 1 280px; min-width: 0"><div style="font-weight: 600">Also watch Downloads</div><div style="font-size: 13.5px; color: var(--text-2)">Only files that are clearly statements are taken. Nothing in Downloads is moved or deleted.</div></div>
+        <label style="display: flex; gap: 8px; align-items: center"><input type="checkbox" role="switch" checked> On</label>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0 0; border-top: 1px solid var(--line); flex-wrap: wrap">
+        <div style="flex: 1 1 280px; min-width: 0"><div style="font-weight: 600">Display currency</div><div style="font-size: 13.5px; color: var(--text-2)">Totals across currencies use the European Central Bank's daily rate, fetched once a day only when you have accounts in more than one currency.</div></div>
+        <button class="btn">Euro (€) ▾</button>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

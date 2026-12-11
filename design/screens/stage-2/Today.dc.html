@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--good:#0ca30c;--series:#3987e5;--grid:#2c2c2a;--axis:#383835}
+.t-light{--bg:#f6f6f3;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--good:#007800;--series:#2a78d6;--grid:#e1e0d9;--axis:#c3c2b7}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0}
+.ch{margin:0 0 6px;font:600 13px Inter;color:var(--muted)}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.pill{font:650 11.5px Inter;letter-spacing:.04em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.row{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; min-height: 100vh; padding: 36px; box-sizing: border-box">
+  <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+    <header style="max-width: 62ch">
+      <h1 style="margin: 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Good afternoon.</h1>
+      <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2)">One payment is late and your current account dips under the safety buffer on Dec 28. 8 important emails are waiting <span style="color: var(--muted)">(sample)</span>.</p>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+      <section class="card" aria-labelledby="h-att" style="grid-column: span 2">
+        <h2 id="h-att" class="ch">Needs your attention</h2>
+        <div class="row" style="border-top: 0"><span class="pill" style="background: var(--critical-soft); color: var(--critical)">Urgent</span><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Aegis Insurance has not been paid this month</div><div style="font-size: 13.5px; color: var(--text-2)">Usually €46.20 around the 5th · Money</div></div><button class="btn">Remind me</button></div>
+        <div class="row"><span class="pill" style="background: var(--warning-soft); color: var(--warning)">Check</span><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Under the €500 buffer on Dec 28</div><div style="font-size: 13.5px; color: var(--text-2)">€318.40 after rent, until salary on Dec 31 · Money</div></div><a href="Main.dc.html" class="btn btn-g">See forecast</a></div>
+        <div class="row"><span class="pill" style="background: var(--hover); color: var(--text-2)">Sample</span><div style="flex: 1; min-width: 0"><div style="font-weight: 600">Two documents missing for your tax return</div><div style="font-size: 13.5px; color: var(--text-2)">Your accountant · Inbox, sample data until stage 3</div></div></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-bal">
+        <h2 id="h-bal" class="ch">Balance</h2>
+        <div style="font: 600 38px/1.15 'Space Grotesk'; letter-spacing: -0.03em">€6,104.37</div>
+        <div style="font-size: 13.5px; color: var(--text-2)">3 accounts · CAD at the ECB rate of Dec 10</div>
+        <svg viewBox="0 0 300 80" style="width: 100%; height: auto; margin-top: 12px; display: block" role="img" aria-label="Current account over the next 30 days: lowest €318 on Dec 28">
+          <line x1="0" y1="64" x2="300" y2="64" stroke="var(--warning)" stroke-dasharray="2 4"/>
+          <polyline fill="none" stroke="var(--series)" stroke-width="2" stroke-dasharray="6 4" points="0,8 40,12 70,30 120,36 180,44 235,72 250,74 262,18 300,22"/>
+        </svg>
+        <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted)"><span>Today</span><span>Low €318.40, Dec 28</span></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="h-up">
+      <h2 id="h-up" class="ch">Coming up</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px">
+        <div style="padding: 10px 0"><div style="font-size: 12.5px; color: var(--muted)">Tomorrow</div><div style="font-weight: 600">Navigo pass</div><div style="font-variant-numeric: tabular-nums; color: var(--text-2)">−€86.40</div></div>
+        <div style="padding: 10px 0"><div style="font-size: 12.5px; color: var(--muted)">In 6 days</div><div style="font-weight: 600">Phone · Sosh</div><div style="font-variant-numeric: tabular-nums; color: var(--text-2)">−€19.99</div></div>
+        <div style="padding: 10px 0"><div style="font-size: 12.5px; color: var(--muted)">Dec 28</div><div style="font-weight: 600">Rent · Foncia</div><div style="font-variant-numeric: tabular-nums; color: var(--text-2)">−€1,150.00</div></div>
+        <div style="padding: 10px 0"><div style="font-size: 12.5px; color: var(--muted)">Dec 31</div><div style="font-weight: 600">Salary · Atelier Nord</div><div style="font-variant-numeric: tabular-nums; color: var(--good)">+€2,640.00</div></div>
+      </div>
+    </section>
+    <p style="margin: 0; font-size: 13px; color: var(--muted)">Money parts come from the core; mail and reminders keep their sample data, labelled, until their stages.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

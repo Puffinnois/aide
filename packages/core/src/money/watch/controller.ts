@@ -5,7 +5,7 @@ import type { CoreEvent, ImportAnswers, ImportSettings, ImportSettingsPatch, Wat
 import type { Clock } from '../../clock.js'
 import type { Db } from '../../db/open.js'
 import type { MoneyService } from '../service.js'
-import { checkImportSettingsPatch, ImportSettingsStore } from './settings.js'
+import { checkImportSettingsPatch, ImportSettingsStore, type FolderRefusal } from './settings.js'
 import { FolderWatcher, type ResolveOutcome, type WatcherTiming } from './watcher.js'
 
 export interface WatchControllerOptions {
@@ -16,6 +16,8 @@ export interface WatchControllerOptions {
   dataDir: string
   /** The import folder while the user has not chosen one. */
   defaultFolder: string
+  /** The user's Downloads folder, offered as the second folder. */
+  downloadsFolder?: string | null
   /** False: never watch, whatever the settings say (tests, or a core without a file system to watch). */
   allowed: boolean
   timing?: WatcherTiming
@@ -30,7 +32,7 @@ export class WatchController {
 
   constructor(private readonly options: WatchControllerOptions) {
     const { money, clock } = options
-    this.store = new ImportSettingsStore(options.db, options.defaultFolder)
+    this.store = new ImportSettingsStore(options.db, options.defaultFolder, options.downloadsFolder ?? null)
     this.watcher = new FolderWatcher({
       importFile: (bytes, input) => money.importFile(bytes, input),
       alreadyImported: (hash) => money.alreadyImported(hash),
@@ -52,7 +54,7 @@ export class WatchController {
     return this.store.get()
   }
 
-  updateSettings(patch: ImportSettingsPatch): { ok: true; settings: ImportSettings } | { ok: false; message: string } {
+  updateSettings(patch: ImportSettingsPatch): { ok: true; settings: ImportSettings } | FolderRefusal {
     const checked = checkImportSettingsPatch(patch, this.store.get(), this.options.defaultFolder, this.options.dataDir)
     if (!checked.ok) return checked
     const before = this.store.get()

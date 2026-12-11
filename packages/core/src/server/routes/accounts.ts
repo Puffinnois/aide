@@ -1,4 +1,5 @@
-// Accounts, their balances and their analysis (forecast and monthly estimate).
+// Accounts, their balances and their analysis (forecast and monthly estimate), and the figures of
+// every account together in the display currency: the combined total and the monthly estimate.
 import {
   AccountAnchorsSchema,
   AccountCreateSchema,
@@ -7,6 +8,8 @@ import {
   AccountListSchema,
   AccountPatchSchema,
   AccountSummarySchema,
+  CombinedEstimateQuerySchema,
+  CombinedEstimateResponseSchema,
   EstimateResponseSchema,
   ForecastResponseSchema,
   ManualBalanceResultSchema,
@@ -18,7 +21,13 @@ import type { MoneyService } from '../../money/service.js'
 import { apiError, notFound, outcomeError, readId, readJson, readQuery, type Reply } from '../http.js'
 
 export function accountRoutes(app: Hono, money: MoneyService, reply: Reply): void {
-  app.get(ROUTES.accounts, (c) => reply(c, AccountListSchema, { items: money.accountSummaries() }))
+  app.get(ROUTES.accounts, (c) => reply(c, AccountListSchema, money.accountList()))
+
+  app.get(ROUTES.estimate, (c) => {
+    const query = readQuery(c, CombinedEstimateQuerySchema)
+    if (!query.ok) return query.response
+    return reply(c, CombinedEstimateResponseSchema, money.combinedEstimate())
+  })
 
   app.post(ROUTES.accounts, async (c) => {
     const body = await readJson(c, AccountCreateSchema)

@@ -21,7 +21,7 @@ One repository with npm workspaces (spec section 5.1):
 |---|---|
 | `packages/shared` | Types, the API contract between core and interface (zod schemas), date and money helpers |
 | `packages/core` | The background service: encrypted database, migrations, the local HTTP and WebSocket API, and the money core (statement parsers, import, merchants, analysis, alerts, watched folder). Email, triage, the agent and the scheduler are added here in later stages |
-| `packages/ui` | The React interface, built with Vite. It still runs on the prototype's sample data |
+| `packages/ui` | The React interface, built with Vite: Money, Today, Accounts and Settings on the core's data (sample data until you import a statement); Inbox and Reminders still on sample data |
 | `packages/shell` | The Electron app: window, tray, start at login, notifications, keychain. It starts the core and loads the interface |
 | `packages/connectors-*` | Optional connector plugins, one package each. None exist yet (stage 6) |
 

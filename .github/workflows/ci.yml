@@ -81,6 +81,48 @@ jobs:
       - name: Run end-to-end test
         run: xvfb-run --auto-servernum npm run e2e -w @aide/shell
 
+  package-windows:
+    # The installer as a user gets it, and the packaged app's self-test (spec §12.1, §20): the core
+    # starts from the archive, the native modules load from outside it, the profiles and the
+    # interface are found in the resources. Nothing is published.
+    name: Windows installer and packaged self-test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and package
+        run: npm run dist:win
+      - name: Run the packaged self-test
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          ./packages/shell/release/win-unpacked/Aide.exe --self-test="$RUNNER_TEMP/self-test.json"
+          cat "$RUNNER_TEMP/self-test.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/self-test.json"
+      - name: Check the self-test left nothing behind
+        shell: bash
+        run: |
+          # It must not create the real data folder, and must remove its temporary one.
+          if [ -e "$(cygpath "$APPDATA")/Aide" ]; then echo "The self-test created %APPDATA%\Aide" >&2; exit 1; fi
+          if ls -d "$(cygpath "$TEMP")"/aide-self-test-* 2>/dev/null; then echo "The self-test left its temporary folder" >&2; exit 1; fi
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Aide-Setup-windows
+          path: |
+            packages/shell/release/Aide-Setup-*.exe
+            packages/shell/release/Aide-Setup-*.exe.blockmap
+            packages/shell/release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'

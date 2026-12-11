@@ -1,133 +1,116 @@
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useStore } from '../lib/store'
-import { useFormat } from '../lib/format'
-import { AlertRow, Card, Empty } from '../components/bits'
-import { BalanceChart } from '../components/BalanceChart'
+import type { AccountSummary } from '@aide/shared'
+import '../styles/money.css'
+import { useSettings } from '../lib/settings'
+import {
+  useMoneyAccounts,
+  useMoneyAlerts,
+  useMoneyEstimate,
+  useMoneyForecast,
+  useMoneyRecurring,
+  useMoneySource,
+} from '../lib/moneyData'
+import { primaryAccount } from '../lib/moneyModel'
+import { MoneyProvider } from '../components/money/MoneyProvider'
+import { MoneySummary } from '../components/money/MoneySummary'
+import { AlertsCard } from '../components/money/AlertsCard'
+import { ForecastCard } from '../components/money/ForecastCard'
+import { AccountsCard } from '../components/money/AccountsCard'
+import { BalanceDialog } from '../components/money/BalanceDialog'
+import { EstimateCard } from '../components/money/EstimateCard'
+import { RecurringCard } from '../components/money/RecurringCard'
+import { TransactionsCard } from '../components/money/TransactionsCard'
+import { WaitingFilesCard } from '../components/money/WaitingFilesCard'
+import { EmptyMoney } from '../components/money/EmptyMoney'
+import { Skeleton, SkeletonGroup } from '../components/ui/Skeleton'
+import { useMoneyMode } from '../lib/moneyMode'
+import type { Go, Intent } from '../lib/navigation'
 
-export function Money() {
-  const s = useStore()
-  const { t } = useTranslation()
-  const f = useFormat()
-  const low = s.forecast.filter((p) => p.projected).reduce((m, p) => (p.balance < m.balance ? p : m))
-  const committed = s.recurring.filter((r) => r.amount < 0).reduce((sum, r) => sum - r.amount, 0)
-  const total = s.budget.lines.reduce((sum, l) => sum + l.monthly, 0)
-  const max = Math.max(...s.budget.lines.map((l) => l.monthly))
-  const flagged = new Set(s.alerts.flatMap((a) => a.txnIds ?? []))
-  const recent = [...s.txns].reverse().slice(0, 14)
-  const left = s.budget.income - total
-  const recurringOut = s.recurring.filter((r) => r.amount < 0).length
+/**
+ * Money (design: stage-2/Main.dc.html): the summary, what needs a look, the forecast and the
+ * accounts, the monthly estimate and the recurring payments, then the transactions. One
+ * rendering path for live and sample data (lib/moneyData); before the first import, the empty
+ * state (Empty.dc.html). While the mode is not known, the view's own shapes show.
+ */
+export function Money({ go, intent }: { go: Go; intent: Intent | null }) {
+  const { mode } = useMoneyMode()
+  if (mode === 'empty') return <EmptyMoney />
+  return (
+    <MoneyProvider>
+      <MoneyView go={go} txAccount={intent?.accountId} />
+    </MoneyProvider>
+  )
+}
+
+const LOADING = { data: undefined, loading: true, failed: false, stale: false } as const
+
+function MoneyView({ go, txAccount }: { go: Go; txAccount: string | undefined }) {
+  const { sample, today } = useMoneySource()
+  const { leaveSample } = useMoneyMode()
+  const { settings } = useSettings()
+  const accounts = useMoneyAccounts()
+  const estimate = useMoneyEstimate()
+  const alerts = useMoneyAlerts()
+  const recurring = useMoneyRecurring()
+  const items = accounts.data?.items
+  const primary = items ? primaryAccount(items, settings.displayCurrency) : undefined
+  const [chosen, setChosen] = useState<string | undefined>(undefined)
+  const forecastId = chosen !== undefined && items?.some((a) => a.id === chosen) ? chosen : primary?.id
+  const primaryForecast = useMoneyForecast(primary?.id)
+  const [balanceFor, setBalanceFor] = useState<AccountSummary | null>(null)
+
+  const names = useMemo(() => new Map((items ?? []).map((a) => [a.id, a.name])), [items])
+  const currencies = useMemo(() => new Map((items ?? []).map((a) => [a.id, a.currency])), [items])
 
   return (
-    <div className="view">
-      <header className="page-head">
-        <div>
-          <h1>{t('money.title')}</h1>
-          <p className="lede">{t('money.lede')}</p>
-        </div>
-      </header>
+    <div className="view money">
+      <MoneySummary
+        sample={sample}
+        accounts={accounts}
+        estimate={estimate}
+        alerts={alerts}
+        primary={primary}
+        primaryForecast={primaryForecast}
+        onManageAccounts={() => go('accounts')}
+        onLeaveSample={leaveSample}
+      />
 
-      <div className="tiles">
-        <div className="tile">
-          <div className="stat-label">{t('money.balance')}</div>
-          <div className="tile-value">{f.money(s.balance)}</div>
-        </div>
-        <div className={`tile ${low.balance < s.buffer ? 'warn' : ''}`}>
-          <div className="stat-label">{t('money.lowest')}</div>
-          <div className="tile-value">{f.money(low.balance)}</div>
-          <div className="stat-sub">{f.relative(low.date)}</div>
-        </div>
-        <div className="tile">
-          <div className="stat-label">{t('money.committed')}</div>
-          <div className="tile-value">{f.money(committed)}</div>
-          <div className="stat-sub">{t('money.recurringCount', { count: recurringOut })}</div>
-        </div>
-        <div className="tile">
-          <div className="stat-label">{t('money.spend')}</div>
-          <div className="tile-value">{f.money(total, { round: true })}</div>
-          <div className="stat-sub">
-            {left >= 0
-              ? t('money.leftFromIncome', { amount: f.money(left, { round: true }) })
-              : t('money.overIncome', { amount: f.money(-left, { round: true }) })}
-          </div>
-        </div>
+      <WaitingFilesCard />
+
+      <AlertsCard alerts={items ? alerts : LOADING} accountNames={names} />
+
+      <div className="money-grid forecast-row">
+        <ForecastCard accounts={items} accountId={forecastId} onAccountChange={setChosen} onAddBalance={setBalanceFor} />
+        <AccountsCard accounts={accounts} onAddBalance={setBalanceFor} />
       </div>
 
-      <Card title={t('money.chartTitle')}>
-        <BalanceChart points={s.forecast} buffer={s.buffer} />
-        <p className="footnote">{t('money.chartNote')}</p>
-      </Card>
-
-      <div className="grid two even">
-        <Card title={t('money.alerts')}>
-          {s.alerts.length === 0 ? <Empty>{t('money.noAlerts')}</Empty> : s.alerts.map((a) => <AlertRow key={a.id} alert={a} />)}
-        </Card>
-
-        <Card title={t('money.whereItGoes')}>
-          <div className="legend">
-            <span><i className="sw fixed" /> {t('money.committedPayments')}</span>
-            <span><i className="sw variable" /> {t('money.dayToDay')}</span>
-          </div>
-          <div className="bars">
-            {s.budget.lines.map((l) => (
-              <div
-                className="bar-row"
-                key={l.category}
-                title={t('money.barHint', {
-                  category: t(`category.${l.category}`),
-                  fixed: f.money(l.fixed),
-                  variable: f.money(l.monthly - l.fixed),
-                })}
-              >
-                <span className="bar-label">{t(`category.${l.category}`)}</span>
-                <span className="bar-track">
-                  {l.fixed > 0 && <i className="seg fixed" style={{ width: `${(l.fixed / max) * 100}%` }} />}
-                  {l.monthly - l.fixed > 0.5 && <i className="seg variable" style={{ width: `${((l.monthly - l.fixed) / max) * 100}%` }} />}
-                </span>
-                <span className="num">{f.money(l.monthly, { round: true })}</span>
-              </div>
-            ))}
-          </div>
-          <p className="footnote">{t('money.incomeNote', { amount: f.money(s.budget.income, { round: true }) })}</p>
-        </Card>
+      <div className="money-grid halves">
+        <EstimateCard estimate={estimate} />
+        <RecurringCard recurring={items ? recurring : LOADING} currencies={currencies} />
       </div>
 
-      <div className="grid two even">
-        <Card title={t('money.recurring')}>
-          <table className="table">
-            <thead>
-              <tr><th>{t('money.payee')}</th><th>{t('money.category')}</th><th className="r">{t('money.amount')}</th><th className="r">{t('money.next')}</th></tr>
-            </thead>
-            <tbody>
-              {s.recurring.map((r) => (
-                <tr key={r.merchant}>
-                  <td>{r.merchant}</td>
-                  <td className="muted">{t(`category.${r.category}`)}</td>
-                  <td className="r num">{f.money(r.amount, { sign: true })}</td>
-                  <td className="r">
-                    {r.overdueDays > 2 ? <span className="pill warning">{t('money.missing')}</span> : <span className="muted">{f.date(r.nextDate)}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+      {items ? <TransactionsCard accounts={items} today={today} initialAccountId={txAccount} /> : <TransactionsSkeleton />}
 
-        <Card title={t('money.recent')}>
-          <table className="table">
-            <tbody>
-              {recent.map((tx) => (
-                <tr key={tx.id} className={flagged.has(tx.id) ? 'flagged' : ''}>
-                  <td className="muted nowrap">{f.date(tx.date)}</td>
-                  <td>
-                    {tx.merchant} {flagged.has(tx.id) && <span className="pill critical">{t('money.flagged')}</span>}
-                  </td>
-                  <td className={`r num ${tx.amount > 0 ? 'pos' : ''}`}>{f.money(tx.amount, { sign: true })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
+      <BalanceDialog
+        account={balanceFor}
+        displayCurrency={accounts.data?.total.currency ?? settings.displayCurrency}
+        rates={accounts.data?.total.rates ?? null}
+        today={today}
+        onClose={() => setBalanceFor(null)}
+      />
     </div>
+  )
+}
+
+function TransactionsSkeleton() {
+  const { t } = useTranslation()
+  return (
+    <section className="card">
+      <SkeletonGroup label={t('ui.loading')}>
+        <Skeleton width="20%" />
+        <Skeleton shape="block" />
+      </SkeletonGroup>
+    </section>
   )
 }

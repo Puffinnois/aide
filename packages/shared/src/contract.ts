@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { IsoDateSchema } from './dates.js'
 import { IdSchema } from './finance.js'
 import { CurrencySchema } from './money.js'
+import { RateSourceSchema } from './rates.js'
 import { ImportSettingsSchema, ImportSummarySchema, WatchStatusSchema } from './watch.js'
 
 export const API_VERSION = 'v1'
@@ -75,8 +76,44 @@ export const API_ERROR_CODES = {
   /** 413: the body is over its route's limit. */
   TOO_LARGE: 413,
   INTERNAL: 500,
+  // The refusals of PATCH /v1/import-settings, one per reason a folder is refused (FOLDER_ERROR_CODES).
+  /** 400: a folder setting is not an absolute path. */
+  FOLDER_NOT_ABSOLUTE: 400,
+  /** 400: a folder setting is the root of a drive, or a link to one. */
+  FOLDER_IS_ROOT: 400,
+  /** 400: a folder setting is the user's home folder itself. */
+  FOLDER_IS_HOME: 400,
+  /** 400: a folder setting is Aide's data folder, or inside or around it. */
+  FOLDER_IS_DATA: 400,
+  /** 400: the import folder and the second folder are the same folder. */
+  FOLDER_SAME: 400,
+  /** 400: the second folder is inside the import folder. */
+  FOLDER_INSIDE_IMPORT: 400,
+  /** 400: the import folder would contain the second folder. */
+  FOLDER_CONTAINS_EXTRA: 400,
+  /** 400: the path exists and is a file, not a folder. */
+  FOLDER_NOT_A_FOLDER: 400,
+  /** 400: the second folder does not exist (the import folder is created instead). */
+  FOLDER_MISSING: 400,
+  /** 400: the import folder does not exist and could not be created. */
+  FOLDER_CANNOT_CREATE: 400,
 } as const
 export type ApiErrorCode = keyof typeof API_ERROR_CODES
+
+/** The refusals of `PATCH /v1/import-settings`, one per reason a folder is refused. */
+export const FOLDER_ERROR_CODES = [
+  'FOLDER_NOT_ABSOLUTE',
+  'FOLDER_IS_ROOT',
+  'FOLDER_IS_HOME',
+  'FOLDER_IS_DATA',
+  'FOLDER_SAME',
+  'FOLDER_INSIDE_IMPORT',
+  'FOLDER_CONTAINS_EXTRA',
+  'FOLDER_NOT_A_FOLDER',
+  'FOLDER_MISSING',
+  'FOLDER_CANNOT_CREATE',
+] as const satisfies readonly ApiErrorCode[]
+export type FolderErrorCode = (typeof FOLDER_ERROR_CODES)[number]
 
 const AccountIds = z.array(IdSchema)
 
@@ -107,6 +144,8 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('watch.changed'), watch: WatchStatusSchema }),
   /** The local date changed: forecasts moved by a day even where no stored record did. */
   z.object({ type: z.literal('day.changed'), today: IsoDateSchema }),
+  /** New exchange rates were stored: combined figures in the display currency changed. */
+  z.object({ type: z.literal('rates.changed'), source: RateSourceSchema, date: IsoDateSchema }),
 ])
 export type CoreEvent = z.infer<typeof EventSchema>
 
@@ -121,7 +160,7 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   PATCH  /v1/settings/import                (ImportSettingsPatch) -> ImportSettings
  *   WS     /v1/events                         -> CoreEvent stream
  *
- *   GET    /v1/accounts                       -> AccountList
+ *   GET    /v1/accounts                       -> AccountList (with the combined total)
  *   POST   /v1/accounts                       (AccountCreate) -> 201 AccountSummary
  *   GET    /v1/accounts/:id                   -> AccountSummary
  *   PATCH  /v1/accounts/:id                   (AccountPatch) -> AccountSummary
@@ -130,6 +169,7 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   POST   /v1/accounts/:id/balance           (ManualBalance) -> ManualBalanceResult
  *   GET    /v1/accounts/:id/forecast          -> ForecastResponse
  *   GET    /v1/accounts/:id/estimate          -> EstimateResponse
+ *   GET    /v1/estimate                       -> CombinedEstimateResponse (every account, display currency)
  *
  *   GET    /v1/transactions                   (TransactionQuery) -> TransactionPage
  *   PATCH  /v1/transactions/:id               (TransactionPatch) -> Transaction
@@ -169,6 +209,7 @@ export const ROUTES = {
   accountBalance: `${API_PREFIX}/accounts/:id/balance`,
   accountForecast: `${API_PREFIX}/accounts/:id/forecast`,
   accountEstimate: `${API_PREFIX}/accounts/:id/estimate`,
+  estimate: `${API_PREFIX}/estimate`,
   transactions: `${API_PREFIX}/transactions`,
   transaction: `${API_PREFIX}/transactions/:id`,
   imports: `${API_PREFIX}/imports`,
@@ -199,10 +240,34 @@ export function routePath(route: string, params: Record<string, string>): string
   })
 }
 
-/** What the Electron preload exposes on `window.aide`. Absent in a plain browser. */
-export interface AideBridge {
+/** What the shell tells the page about itself and the core, as plain data. */
+export interface AideBridgeInfo {
   apiBase: string // e.g. "http://127.0.0.1:51234"
   token: string
   platform: string
   appVersion: string
+}
+
+/**
+ * What the Electron preload exposes on `window.aide`. Absent in a plain browser. The methods are
+ * the few shell actions a page may ask for; none takes a path, so the page cannot name one.
+ */
+export interface AideBridge extends AideBridgeInfo {
+  /**
+   * Opens the import folder the core is set to in the system's file manager. False when it could
+   * not be opened (the core does not answer, or the folder is gone).
+   */
+  openImportFolder?: () => Promise<boolean>
+  /**
+   * The update state, unvalidated: parse it with UpdateStatusSchema. Only a downloaded and
+   * checked update, or one being installed, is ever reported (spec §12.1).
+   */
+  updateStatus?: () => Promise<unknown>
+  /** Calls the listener with each new update state (unvalidated, as above); returns the unsubscribe. */
+  onUpdateStatus?: (listener: (status: unknown) => void) => () => void
+  /**
+   * "Update and restart": the shell stops the core, then runs the downloaded installer. False when
+   * no update is ready. Takes no argument: the page cannot choose what is installed.
+   */
+  installUpdate?: () => Promise<boolean>
 }

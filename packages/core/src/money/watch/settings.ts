@@ -4,7 +4,7 @@
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve } from 'node:path'
-import type { ImportSettings, ImportSettingsPatch } from '@aide/shared'
+import type { FolderErrorCode, ImportSettings, ImportSettingsPatch } from '@aide/shared'
 import type { Db } from '../../db/open.js'
 
 const KEYS = { folder: 'importFolder', watch: 'importWatch', extraFolder: 'importExtraFolder' } as const
@@ -20,11 +20,19 @@ export class ImportSettingsStore {
     private readonly db: Db,
     /** The folder used while the user has not chosen one. */
     private readonly defaultFolder: string,
+    /** The user's Downloads folder, offered as the second folder; null when there is none. */
+    private readonly downloadsFolder: string | null = null,
   ) {}
 
   get(): ImportSettings {
     const s = this.stored()
-    return { folder: s.folder ?? this.defaultFolder, folderIsDefault: s.folder === null, watch: s.watch, extraFolder: s.extraFolder }
+    return {
+      folder: s.folder ?? this.defaultFolder,
+      folderIsDefault: s.folder === null,
+      watch: s.watch,
+      extraFolder: s.extraFolder,
+      downloadsFolder: this.downloadsFolder !== null && isDirectory(this.downloadsFolder) ? this.downloadsFolder : null,
+    }
   }
 
   /** Writes an already checked patch. */
@@ -56,7 +64,26 @@ export class ImportSettingsStore {
   }
 }
 
-export type FolderCheck = { ok: true; path: string } | { ok: false; message: string }
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** A refused folder: a stable code for the interface, and a sentence for the log that names the field, never the path. */
+export interface FolderRefusal {
+  ok: false
+  code: FolderErrorCode
+  message: string
+}
+
+export type FolderCheck = { ok: true; path: string } | FolderRefusal
+
+function refuse(code: FolderErrorCode, field: string, reason: string): FolderRefusal {
+  return { ok: false, code, message: `${field}: ${reason}` }
+}
 
 /**
  * One spelling per folder, so the refusals below cannot be bypassed by an alias: `..` and trailing
@@ -97,32 +124,32 @@ export function checkFolder(
   raw: string,
   context: { role: 'import' | 'extra'; dataDir: string; other: string | null },
 ): FolderCheck {
-  if (!isAbsolute(raw)) return { ok: false, message: `${field}: must be an absolute path` }
+  if (!isAbsolute(raw)) return refuse('FOLDER_NOT_ABSOLUTE', field, 'must be an absolute path')
   const path = resolve(raw)
-  if (path === parse(path).root) return { ok: false, message: `${field}: cannot be the root of a drive` }
+  if (path === parse(path).root) return refuse('FOLDER_IS_ROOT', field, 'cannot be the root of a drive')
   const resolved = canonicalPath(path)
   // Also a link to a root.
-  if (resolved === parse(resolved).root) return { ok: false, message: `${field}: cannot be the root of a drive` }
-  if (resolved === canonicalPath(homedir())) return { ok: false, message: `${field}: cannot be the home folder itself` }
+  if (resolved === parse(resolved).root) return refuse('FOLDER_IS_ROOT', field, 'cannot be the root of a drive')
+  if (resolved === canonicalPath(homedir())) return refuse('FOLDER_IS_HOME', field, 'cannot be the home folder itself')
   const dataDir = canonicalPath(context.dataDir)
   if (within(resolved, dataDir) || within(dataDir, resolved)) {
-    return { ok: false, message: `${field}: cannot be Aide's data folder, or a folder inside or around it` }
+    return refuse('FOLDER_IS_DATA', field, "cannot be Aide's data folder, or a folder inside or around it")
   }
   if (context.other !== null) {
     const other = canonicalPath(context.other)
-    if (resolved === other) return { ok: false, message: `${field}: the import folder and the second folder must differ` }
-    if (context.role === 'extra' && within(resolved, other)) return { ok: false, message: `${field}: cannot be inside the import folder` }
-    if (context.role === 'import' && within(other, resolved)) return { ok: false, message: `${field}: the second folder cannot be inside it` }
+    if (resolved === other) return refuse('FOLDER_SAME', field, 'the import folder and the second folder must differ')
+    if (context.role === 'extra' && within(resolved, other)) return refuse('FOLDER_INSIDE_IMPORT', field, 'cannot be inside the import folder')
+    if (context.role === 'import' && within(other, resolved)) return refuse('FOLDER_CONTAINS_EXTRA', field, 'the second folder cannot be inside it')
   }
   try {
     const st = statSync(path)
-    if (!st.isDirectory()) return { ok: false, message: `${field}: is not a folder` }
+    if (!st.isDirectory()) return refuse('FOLDER_NOT_A_FOLDER', field, 'is not a folder')
   } catch {
-    if (context.role === 'extra') return { ok: false, message: `${field}: does not exist` }
+    if (context.role === 'extra') return refuse('FOLDER_MISSING', field, 'does not exist')
     try {
       mkdirSync(path, { recursive: true })
     } catch {
-      return { ok: false, message: `${field}: cannot be created` }
+      return refuse('FOLDER_CANNOT_CREATE', field, 'cannot be created')
     }
   }
   return { ok: true, path }
@@ -134,7 +161,7 @@ export function checkImportSettingsPatch(
   current: ImportSettings,
   defaultFolder: string,
   dataDir: string,
-): { ok: true; patch: { folder?: string | null; watch?: boolean; extraFolder?: string | null } } | { ok: false; message: string } {
+): { ok: true; patch: { folder?: string | null; watch?: boolean; extraFolder?: string | null } } | FolderRefusal {
   const out: { folder?: string | null; watch?: boolean; extraFolder?: string | null } = {}
   const nextFolder = patch.folder === undefined ? current.folder : (patch.folder ?? defaultFolder)
   const nextExtra = patch.extraFolder === undefined ? current.extraFolder : patch.extraFolder

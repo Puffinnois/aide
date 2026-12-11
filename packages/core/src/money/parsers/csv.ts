@@ -579,7 +579,22 @@ export function previewCsv(bytes: Uint8Array, profile: CsvProfile, options: CsvP
     const currency = profile.currency ?? options.currency ?? null
     const limit = Math.max(1, Math.min(Math.trunc(options.rows ?? 10), 100))
     const header = layout.records[layout.headerIndex]
-    const rows = rowOutcomes(layout, profile, currency ?? 'XXX', limit).map((o): CsvPreviewRow => {
+    // The whole file, for the counts and totals the confirmation shows; the rows are the first few.
+    const outcomes = rowOutcomes(layout, profile, currency ?? 'XXX')
+    let readableRows = 0
+    let inSum = 0n
+    let outSum = 0n
+    for (const o of outcomes) {
+      if (o.kind !== 'ok') continue
+      readableRows++
+      if (o.amountMinor > 0) inSum += BigInt(o.amountMinor)
+      else outSum += BigInt(o.amountMinor)
+    }
+    // Only a file built to overflow gets here; the preview then shows the largest exact figure.
+    const max = BigInt(Number.MAX_SAFE_INTEGER)
+    const inMinor = Number(inSum > max ? max : inSum)
+    const outMinor = Number(outSum < -max ? -max : outSum)
+    const rows = outcomes.slice(0, limit).map((o): CsvPreviewRow => {
       const row: CsvPreviewRow = { line: o.line, cells: o.cells.slice(0, 64).map((c) => c.trim().slice(0, 200)) }
       if (o.kind === 'skipped') {
         row.problem = o.code
@@ -599,6 +614,10 @@ export function previewCsv(bytes: Uint8Array, profile: CsvProfile, options: CsvP
         headerSignature: header === undefined ? null : headerSignature(header.cells),
         rows,
         currency,
+        readableRows,
+        skippedRows: outcomes.length - readableRows,
+        inMinor,
+        outMinor,
       },
     }
   } catch (e) {

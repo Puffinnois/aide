@@ -348,8 +348,9 @@ describe('the second folder', { timeout: TEST_MS }, () => {
     const core = await watchedCore()
     const downloads = tempDir()
     await core.send('PATCH', ROUTES.importSettings, { extraFolder: downloads }, ImportSettingsSchema)
-    rmSync(downloads, { recursive: true, force: true })
+    // Listen before the folder goes, or the error event can be sent before anyone hears it.
     const events = await openEvents(core.port, core.token)
+    rmSync(downloads, { recursive: true, force: true })
     await waitFor('the error', async () => (await core.status()).folders[1]?.state === 'missing')
     expect(await core.status()).toMatchObject({ state: 'error', folders: [{ state: 'watching' }, { role: 'extra', state: 'missing', error: 'folder-missing' }] })
     await events.until((e: CoreEvent) => e.type === 'watch.changed' && e.watch.state === 'error')
@@ -364,7 +365,36 @@ describe('the second folder', { timeout: TEST_MS }, () => {
 describe('import settings', { timeout: TEST_MS }, () => {
   it('starts on the default folder with watching on', async () => {
     const core = await watchedCore()
-    expect(await core.get(ROUTES.importSettings, ImportSettingsSchema)).toEqual({ folder: core.folder, folderIsDefault: true, watch: true, extraFolder: null })
+    expect(await core.get(ROUTES.importSettings, ImportSettingsSchema)).toEqual({
+      folder: core.folder,
+      folderIsDefault: true,
+      watch: true,
+      extraFolder: null,
+      downloadsFolder: null,
+    })
+  })
+
+  it('offers the Downloads folder, and "Also watch Downloads" applies at once, without a restart', async () => {
+    const downloads = tempDir()
+    const core = await watchedCore({ downloadsFolder: downloads })
+    const before = await core.get(ROUTES.importSettings, ImportSettingsSchema)
+    expect(before).toMatchObject({ extraFolder: null, downloadsFolder: downloads })
+    const events = await openEvents(core.port, core.token)
+    const on = await core.send('PATCH', ROUTES.importSettings, { extraFolder: before.downloadsFolder }, ImportSettingsSchema)
+    expect(on.extraFolder).toBe(on.downloadsFolder)
+    await events.until((e: CoreEvent) => e.type === 'import-settings.changed' && e.importSettings.extraFolder === downloads)
+    await waitFor('the second folder', async () => (await core.status()).folders.some((f) => f.role === 'extra' && f.path === downloads && f.state === 'watching'))
+    writeFileSync(join(downloads, 'releve.qfx'), sixMonthsOfx())
+    await waitFor('the import from Downloads', async () => (await core.transactions()) === 30)
+    const off = await core.send('PATCH', ROUTES.importSettings, { extraFolder: null }, ImportSettingsSchema)
+    expect(off.extraFolder).toBeNull()
+    await waitFor('the second folder gone', async () => (await core.status()).folders.length === 1)
+    events.ws.close()
+  })
+
+  it('offers no Downloads folder when it does not exist', async () => {
+    const core = await watchedCore({ downloadsFolder: join(tempDir(), 'no-such-folder') })
+    expect((await core.get(ROUTES.importSettings, ImportSettingsSchema)).downloadsFolder).toBeNull()
   })
 
   it.each([

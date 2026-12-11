@@ -31,6 +31,10 @@ function optionsFromEnv(env: NodeJS.ProcessEnv): CoreOptions {
     // The default import folder (else ~/Aide/Import) and the shipped profiles (else the repository's).
     ...(env.AIDE_IMPORT_DIR !== undefined && { importFolder: env.AIDE_IMPORT_DIR }),
     ...(env.AIDE_PROFILES_DIR !== undefined && { profilesDir: env.AIDE_PROFILES_DIR }),
+    // The shell passes the real Downloads folder (else ~/Downloads).
+    ...(env.AIDE_DOWNLOADS_DIR !== undefined && { downloadsFolder: env.AIDE_DOWNLOADS_DIR }),
+    // The daily exchange-rate fetch (spec §7.8), unless switched off for a test run.
+    fetch: env.AIDE_RATES === 'off' ? null : (url, init) => fetch(url, init),
   }
 }
 

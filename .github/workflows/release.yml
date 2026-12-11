@@ -1,0 +1,85 @@
+name: Release
+
+# A version tag (v0.2.0) that matches package.json tests, builds and self-tests the Windows app,
+# then leaves a draft release with the installer, its blockmap and latest.yml (spec §12.1).
+# Installed copies see nothing until the owner publishes the draft.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  npm_config_fund: false
+  npm_config_audit: false
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # electron-builder names the files and latest.yml after the shell's package.json, and the
+      # release after the tag: all three must agree.
+      - name: Check the tag matches the version
+        shell: bash
+        run: |
+          root="v$(node -p "require('./package.json').version")"
+          shell="v$(node -p "require('./packages/shell/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$root" ] || [ "$GITHUB_REF_NAME" != "$shell" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($root) and packages/shell/package.json ($shell)" >&2
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      # Builds every package, then the installer. The publish block in electron-builder.yml still
+      # makes it write latest.yml; the upload is done with gh below, as in Metis, whose
+      # electron-builder GitHub publisher once exited before the installer finished uploading.
+      - name: Build and package
+        run: npm run dist:win
+
+      - name: Run the packaged self-test
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          ./packages/shell/release/win-unpacked/Aide.exe --self-test="$RUNNER_TEMP/self-test.json"
+          cat "$RUNNER_TEMP/self-test.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/self-test.json"
+
+      - name: Check the release files
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ls -l "packages/shell/release/Aide-Setup-$version.exe" \
+            "packages/shell/release/Aide-Setup-$version.exe.blockmap" \
+            packages/shell/release/latest.yml
+          grep -q "Aide-Setup-$version.exe" packages/shell/release/latest.yml
+
+      - name: Create the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Aide $version" --generate-notes \
+            "packages/shell/release/Aide-Setup-$version.exe" \
+            "packages/shell/release/Aide-Setup-$version.exe.blockmap" \
+            packages/shell/release/latest.yml

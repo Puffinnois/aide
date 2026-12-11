@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { currencyExponent } from '@aide/shared'
 import { diffDays, fmtLong, fmtShort, parse, startOfToday } from './dates'
 import { useSettings } from './settings'
 
@@ -15,6 +16,19 @@ export function minorDigits(currency: string): number {
 
 export const toMajor = (minor: number, currency: string) => minor / 10 ** minorDigits(currency)
 export const toMinor = (major: number, currency: string) => Math.round(major * 10 ** minorDigits(currency))
+
+/**
+ * Minor units as an exact decimal string ("-1234.56" for -123456 at two decimals): Intl formats
+ * it without the amount ever becoming a float.
+ */
+export function minorToDecimal(minor: number, currency: string): `${number}` {
+  const exp = currencyExponent(currency)
+  const negative = minor < 0
+  const digits = String(Math.abs(Math.trunc(minor))).padStart(exp + 1, '0')
+  const whole = exp === 0 ? digits : digits.slice(0, -exp)
+  const fraction = exp === 0 ? '' : `.${digits.slice(-exp)}`
+  return `${negative ? '-' : ''}${whole}${fraction}` as `${number}`
+}
 
 /** Formatting bound to the chosen language and display currency, not the browser's. */
 export function useFormat() {
@@ -42,6 +56,34 @@ export function useFormat() {
       }
       return f.format(n)
     }
+    /** An amount in minor units of any currency: "−CA$64.18", "1 150 €" with `round`. */
+    const minor = (amountMinor: number, ccy: string, opts: MoneyOptions = {}) => {
+      const key = `${ccy}|${opts.round ? 1 : 0}${opts.sign ? 1 : 0}`
+      let f = formats.get(key)
+      if (!f) {
+        const places = currencyExponent(ccy)
+        f = new Intl.NumberFormat(locale, {
+          style: 'currency',
+          currency: ccy,
+          minimumFractionDigits: opts.round ? 0 : places,
+          maximumFractionDigits: opts.round ? 0 : places,
+          roundingMode: 'halfExpand',
+          signDisplay: opts.sign ? 'exceptZero' : 'auto',
+        })
+        formats.set(key, f)
+      }
+      return f.format(minorToDecimal(amountMinor, ccy))
+    }
+    /** Axis ticks: "€3K", "3 k€". */
+    const compact = (amountMinor: number, ccy: string) => {
+      const key = `${ccy}|compact`
+      let f = formats.get(key)
+      if (!f) {
+        f = new Intl.NumberFormat(locale, { style: 'currency', currency: ccy, notation: 'compact', maximumFractionDigits: 1 })
+        formats.set(key, f)
+      }
+      return f.format(minorToDecimal(amountMinor, ccy))
+    }
     const capitalise = (s: string) => s.charAt(0).toLocaleUpperCase(locale) + s.slice(1)
 
     /** "tomorrow", "in 3 days" … or a short date beyond a week. `inline` keeps the lower case for mid-sentence use. */
@@ -66,6 +108,9 @@ export function useFormat() {
 
     return {
       money,
+      minor,
+      compact,
+      capitalise,
       relative,
       hoursAgo,
       date: (iso: string) => fmtShort(iso, locale),

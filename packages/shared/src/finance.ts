@@ -39,6 +39,11 @@ export type AccountType = z.infer<typeof AccountTypeSchema>
 export const AccountSchema = z.object({
   id: IdSchema,
   name: z.string().min(1),
+  /**
+   * True when no one chose the name: an import named the account after its bank and number. The
+   * interface then shows a label of its own, in the user's language ("Current account ··· 4417").
+   */
+  nameIsDefault: z.boolean(),
   institution: z.string().nullable(),
   type: AccountTypeSchema,
   currency: CurrencySchema,
@@ -357,5 +362,9 @@ export const MonthlyEstimateSchema = z.object({
   /** Sum of the lines. Transfers are left out. */
   spendMinor: MinorSchema.nonnegative(),
   lines: z.array(MonthlyEstimateLineSchema),
+  /** How many recurring payments make up the lines' fixed parts. */
+  committedCount: Count,
+  /** Days of data the day-to-day average rests on (at most about three months); null with none. */
+  averageDays: z.number().int().positive().nullable(),
 })
 export type MonthlyEstimate = z.infer<typeof MonthlyEstimateSchema>

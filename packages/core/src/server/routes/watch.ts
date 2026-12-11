@@ -3,7 +3,7 @@
 import { ImportAnswersSchema, ImportResultSchema, ImportSettingsPatchSchema, ImportSettingsSchema, ROUTES, WatchStatusSchema } from '@aide/shared'
 import type { Hono } from 'hono'
 import type { WatchController } from '../../money/watch/controller.js'
-import { apiError, badRequest, notFound, readId, readJson, type Reply } from '../http.js'
+import { apiError, notFound, readId, readJson, type Reply } from '../http.js'
 
 export function watchRoutes(app: Hono, watch: WatchController, reply: Reply): void {
   app.get(ROUTES.importSettings, (c) => reply(c, ImportSettingsSchema, watch.settings()))
@@ -12,7 +12,7 @@ export function watchRoutes(app: Hono, watch: WatchController, reply: Reply): vo
     const body = await readJson(c, ImportSettingsPatchSchema)
     if (!body.ok) return body.response
     const result = watch.updateSettings(body.data)
-    return result.ok ? reply(c, ImportSettingsSchema, result.settings) : badRequest(c, result.message)
+    return result.ok ? reply(c, ImportSettingsSchema, result.settings) : apiError(c, 400, result.code, result.message)
   })
 
   app.get(ROUTES.watch, (c) => reply(c, WatchStatusSchema, watch.status()))

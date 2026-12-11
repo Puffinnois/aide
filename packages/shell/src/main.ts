@@ -2,41 +2,64 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { AideBridge } from '@aide/shared'
+import type { AideBridgeInfo } from '@aide/shared'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { isAutostartEnabled, launchedAtLogin, setAutostart } from './autostart.js'
-import { CoreProcess, CoreStartError, type CoreEndpoint } from './core-process.js'
+import { CoreProcess, CoreStartError, inheritedEnv, type CoreEndpoint } from './core-process.js'
+import { serveOpenImportFolder } from './import-folder.js'
 import { planSecret, rememberPassphraseMode } from './key-store.js'
 import { createMainWindow, serveBridge, showWindow } from './main-window.js'
 import { paths } from './paths.js'
 import { storePort, storedPort } from './port-store.js'
 import { installSecurity, setAppOrigin } from './security.js'
+import { prepareSelfTest, runSelfTest, selfTestRequest } from './self-test.js'
 import { createTray, type AppTray } from './tray.js'
 import { promptForPassphrase } from './unlock-window.js'
+import type { Updater } from './updater.js'
+import { serveUpdates } from './updates.js'
 
 /** The core's error code for a key or passphrase that does not open the database. */
 const WRONG_KEY = 'WRONG_KEY'
 const LISTEN_FAILED = 'LISTEN_FAILED'
+/**
+ * How long "Update and restart" waits for the core to stop before killing it: longer than a quit
+ * (CoreProcess's default), so a large statement being imported can finish. The interface shows
+ * "Closing the importer and the database, then restarting…" meanwhile.
+ */
+const UPDATE_STOP_TIMEOUT_MS = 30_000
 
 const devServerUrl = process.env.AIDE_DEV_SERVER_URL
 const envPassphrase = process.env.AIDE_PASSPHRASE
 delete process.env.AIDE_PASSPHRASE
 
+// The packaged self-test (self-test.ts) runs headless in a temporary folder: no window, no tray,
+// no login item, and none of the user's data.
+const selfTest = selfTestRequest(process.argv)
+const selfTestRoot = selfTest ? prepareSelfTest() : null
+
 // WSLg's Wayland compositor does not show Electron windows; its X server does.
 const onWsl = process.platform === 'linux' && /microsoft/i.test(release())
-if (onWsl && !app.commandLine.hasSwitch('ozone-platform')) app.commandLine.appendSwitch('ozone-platform', 'x11')
+if (!selfTest && onWsl && !app.commandLine.hasSwitch('ozone-platform')) app.commandLine.appendSwitch('ozone-platform', 'x11')
 
-if (process.env.AIDE_DATA_DIR) app.setPath('userData', resolve(process.env.AIDE_DATA_DIR))
+if (!selfTest && process.env.AIDE_DATA_DIR) app.setPath('userData', resolve(process.env.AIDE_DATA_DIR))
 
 let mainWindow: BrowserWindow | null = null
 let core: CoreProcess | null = null
 let endpoint: CoreEndpoint | null = null
 let tray: AppTray | null = null
+let updater: Updater | null = null
 let quitting = false
 
 const debug = process.env.AIDE_DEBUG ? (message: string) => console.error(`[aide-shell] ${message}`) : () => {}
 
-if (!app.requestSingleInstanceLock()) {
+if (selfTest && selfTestRoot) {
+  // Not the single-instance lock: the self-test may run beside an open Aide, and touches none of its files.
+  app
+    .whenReady()
+    .then(() => runSelfTest(selfTestRoot, selfTest.out))
+    .catch(() => 1)
+    .then((code) => app.exit(code))
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -54,17 +77,27 @@ if (!app.requestSingleInstanceLock()) {
   app.on('quit', () => debug('quit'))
   app.on('before-quit', (event) => {
     quitting = true
+    updater?.dispose()
     debug(`before-quit (core running: ${core !== null})`)
     if (!core) return
     event.preventDefault()
-    const stopping = core
-    core = null
-    void stopping.stop().finally(() => {
+    void stopCore().finally(() => {
       debug('core stopped, quitting')
       app.quit()
     })
   })
   app.whenReady().then(start).catch(fail)
+}
+
+/**
+ * Stops the core and waits until it has exited: the watcher finishes the file it is importing,
+ * then the database closes. Once it is called the core is no longer this process's, so a quit
+ * that follows does not stop it twice.
+ */
+async function stopCore(timeoutMs?: number): Promise<void> {
+  const stopping = core
+  core = null
+  if (stopping) await stopping.stop(timeoutMs)
 }
 
 function fail(error: unknown, title = 'Aide could not start'): void {
@@ -78,13 +111,19 @@ function appUrl(port: number): string {
 }
 
 function coreEnv(dataDir: string, token: string, secret: Record<string, string>): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !name.startsWith('AIDE_')) env[name] = value
-  }
-  Object.assign(env, secret, { AIDE_DATA_DIR: dataDir, AIDE_TOKEN: token, AIDE_PORT: String(storedPort(dataDir)) })
-  // The default import folder (else the core uses ~/Aide/Import): tests point it at a temporary folder.
-  if (process.env.AIDE_IMPORT_DIR) env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR
+  const env = inheritedEnv()
+  Object.assign(env, secret, {
+    AIDE_DATA_DIR: dataDir,
+    AIDE_TOKEN: token,
+    AIDE_PORT: String(storedPort(dataDir)),
+    AIDE_PROFILES_DIR: paths.profilesDir(),
+  })
+  // The default import folder: ~/<product name>/Import, so ~/Aide/Import for Aide, and a folder of
+  // their own for the update-test builds, which must never import (and move) a real install's
+  // files. Tests point it at a temporary folder.
+  env.AIDE_IMPORT_DIR = process.env.AIDE_IMPORT_DIR || join(app.getPath('home'), app.getName(), 'Import')
+  // What "Also watch Downloads" offers. Set deliberately: the filter above drops AIDE_ variables.
+  env.AIDE_DOWNLOADS_DIR = process.env.AIDE_DOWNLOADS_DIR ?? app.getPath('downloads')
   if (devServerUrl) env.AIDE_DEV_ORIGINS = new URL(devServerUrl).origin
   else env.AIDE_UI_DIR = paths.uiDist()
   return env
@@ -153,7 +192,7 @@ async function start(): Promise<void> {
   const dataDir = app.getPath('userData')
   const token = randomBytes(32).toString('hex')
 
-  serveBridge((): AideBridge | null =>
+  serveBridge((): AideBridgeInfo | null =>
     endpoint && {
       apiBase: `http://127.0.0.1:${endpoint.port}`,
       token: endpoint.token,
@@ -161,11 +200,32 @@ async function start(): Promise<void> {
       appVersion: app.getVersion(),
     },
   )
+  serveOpenImportFolder(() => endpoint && { apiBase: `http://127.0.0.1:${endpoint.port}`, token: endpoint.token })
+
+  // At launch, then on a timer; only in an installed Windows app (updates.ts).
+  const updates = serveUpdates({
+    dataDir,
+    window: () => mainWindow,
+    stopCore: async () => {
+      // The installer closes the app: windows close instead of hiding to the tray.
+      quitting = true
+      await stopCore(UPDATE_STOP_TIMEOUT_MS)
+    },
+    onStatus: (status) => tray?.setUpdate(status),
+  })
+  updater = updates
 
   const open = () => {
     if (mainWindow) showWindow(mainWindow)
   }
-  tray = await createTray({ open, quit: () => app.quit(), isAutostartEnabled, setAutostart })
+  tray = await createTray({
+    open,
+    quit: () => app.quit(),
+    isAutostartEnabled,
+    setAutostart,
+    installUpdate: () => void updates.installUpdate(),
+    update: updates.status(),
+  })
 
   endpoint = await unlock(dataDir, token)
   if (!endpoint) {

@@ -3,7 +3,7 @@
 // AIDE_E2E_FAKE_CORE=1 forces the fake core; AIDE_UI_DIR points at another built interface.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -27,11 +27,15 @@ console.log(`core: ${useRealCore ? 'real' : 'fake fixture'}; interface: ${uiDir}
 const dataDir = mkdtempSync(join(tmpdir(), 'aide-e2e-'))
 // The real core watches an import folder, by default ~/Aide/Import: never the developer's own.
 const importDir = join(dataDir, 'Import')
+// Offered as the second folder to watch; never the developer's own Downloads.
+const downloadsDir = join(dataDir, 'Downloads')
 const homeAideBefore = existsSync(join(homedir(), 'Aide'))
+// A second data folder, empty, for the first-launch step: no account, no settings, no key.
+const firstRunDir = mkdtempSync(join(tmpdir(), 'aide-e2e-first-'))
 const PASSPHRASE = 'correct horse battery'
 
 async function launch(extraEnv = {}) {
-  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, AIDE_IMPORT_DIR: importDir, AIDE_DEBUG: '1', ...extraEnv }
+  const env = { ...process.env, ...overrides, AIDE_DATA_DIR: dataDir, AIDE_IMPORT_DIR: importDir, AIDE_DOWNLOADS_DIR: downloadsDir, AIDE_DEBUG: '1', ...extraEnv }
   delete env.AIDE_DEV_SERVER_URL
   if (!('AIDE_PASSPHRASE' in extraEnv)) delete env.AIDE_PASSPHRASE
   const app = await electron.launch({ args: [shellDir], cwd: shellDir, env, timeout: 60_000 })
@@ -66,8 +70,12 @@ async function checkMainWindow(app) {
   await page.waitForFunction(() => (document.getElementById('root')?.childNodes.length ?? 0) > 0, null, { timeout: 30_000 })
   assert.deepEqual(cspViolations, [], 'the interface loads without CSP violations')
 
-  const bridge = await page.evaluate(() => window.aide)
+  const bridge = await page.evaluate(() => Object.fromEntries(Object.entries(window.aide).filter(([, v]) => typeof v !== 'function')))
   assert.deepEqual(Object.keys(bridge).sort(), ['apiBase', 'appVersion', 'platform', 'token'])
+  const methods = await page.evaluate(() => Object.keys(window.aide).filter((k) => typeof window.aide[k] === 'function'))
+  // Each action takes no path or command from the page: opening the import folder, and the update's
+  // status, its subscription and "Update and restart".
+  assert.deepEqual(methods.sort(), ['installUpdate', 'onUpdateStatus', 'openImportFolder', 'updateStatus'], 'the bridge offers only its four narrow actions')
   assert.match(bridge.apiBase, /^http:\/\/127\.0\.0\.1:\d+$/)
   assert.match(bridge.token, /^[0-9a-f]{64}$/)
   assert.ok(!page.url().includes(bridge.token), 'token must not be in the URL')
@@ -224,6 +232,102 @@ try {
       assert.ok(!readFileSync(join(dataDir, file), 'utf8').includes(PASSPHRASE), `${file} holds no passphrase`)
     }
   })
+  // The stage's first "done when" (spec §17, stage 2): from an empty app to a forecast using only a
+  // statement file. A fresh data folder; the empty state on Money and Today, not sample data; one
+  // OFX statement with a balance dropped on the window; a forecast on Money and on Today.
+  if (useRealCore && uiDir === realUi) {
+    await step('first launch: empty state, one OFX statement, a forecast on Money and Today', async () => {
+      const app = await launch({
+        AIDE_DATA_DIR: firstRunDir,
+        AIDE_IMPORT_DIR: join(firstRunDir, 'Import'),
+        AIDE_DOWNLOADS_DIR: join(firstRunDir, 'Downloads'),
+        AIDE_PASSPHRASE: PASSPHRASE,
+      })
+      const page = await mainWindow(app)
+      await page.waitForSelector('.view', { timeout: 30_000 })
+      await page.waitForSelector('.today-start', { timeout: 30_000 })
+      await page.getByRole('button', { name: 'Money' }).first().click()
+      await page.getByRole('heading', { name: 'Import your first statement' }).waitFor({ timeout: 30_000 })
+      assert.equal(await page.locator('.sample-pill').count(), 0, 'no sample data on first launch')
+
+      const bytes = [...Buffer.from(inventedOfx(), 'latin1')]
+      await page.evaluate((data) => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([new Uint8Array(data)], 'releve-fictif.ofx', { type: 'application/x-ofx' }))
+        window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }))
+        window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }))
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+      }, bytes)
+      await page.waitForSelector('.import-done', { timeout: 30_000 })
+      await page.locator('.import-done button.primary').click()
+      await page.waitForSelector('.ui-modal', { state: 'detached', timeout: 5_000 })
+
+      await page.waitForSelector('.forecast-card .forecast-chart svg', { timeout: 30_000 })
+      assert.match(await page.locator('.money').innerText(), /Current account ••• 4417/, 'the account has its default label')
+      assert.equal(await page.locator('.sample-pill').count(), 0, 'live data is not labelled sample')
+      await page.getByRole('button', { name: 'Today' }).first().click()
+      await page.waitForSelector('.today-balance .forecast-chart svg', { timeout: 30_000 })
+      await closeApp(app)
+    })
+  }
+
+  // The import flow on the real core and interface (design: stage-2/Import.dc.html): a CSV in a
+  // layout no shipped profile reads is dropped on the window, its columns confirmed, the currency
+  // given, and its transactions appear on Money. Invented data.
+  if (useRealCore && uiDir === realUi) {
+    await step('import: drop a CSV that needs a profile, confirm it, see the transactions', async () => {
+      const app = await launch(keystoreKind === 'passphrase' ? { AIDE_PASSPHRASE: PASSPHRASE } : {})
+      const page = await mainWindow(app)
+      await page.waitForSelector('.view', { timeout: 30_000 })
+      await page.getByRole('button', { name: 'Money' }).first().click()
+      // An app with no account shows the first-launch screen, one with accounts the Money header;
+      // the drop works on either.
+      await page.waitForSelector('.empty-money, .money-head-actions button')
+
+      const csv = [
+        'Date opération;Libellé;Débit;Crédit;Référence',
+        '02/11/2026;PRLV SEPA STREAMFLIX EU;13,49;;NX88201',
+        '03/11/2026;CB MONOPRIX 0311 PARIS;52,10;;CB0311A',
+        '04/11/2026;VIR ATELIER NORD SALAIRE;;2 640,00;VR55120',
+        '05/11/2026;PRLV SEPA AEGIS ASSURANCE;46,20;;AG10771',
+        '',
+      ].join('\r\n')
+      const bytes = [...Buffer.from(csv, 'latin1')]
+      await page.evaluate((data) => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([new Uint8Array(data)], 'releve-novembre.csv', { type: 'text/csv' }))
+        window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }))
+        window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }))
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+      }, bytes)
+
+      await page.waitForSelector('.column-check', { timeout: 30_000 })
+      assert.match(await page.locator('.ui-dialog').innerText(), /Check how to read this file/)
+      assert.equal(await page.locator('.column-check .import-role').count(), 5, 'a role picker per column')
+      await page.locator('.column-check .import-actions button.primary').click()
+      // The file names no currency: the core asks for one (the display currency is offered).
+      await page.waitForSelector('.import-input', { timeout: 30_000 })
+      await page.locator('.import-input button[type=submit]').click()
+      await page.waitForSelector('.import-done', { timeout: 30_000 })
+      assert.equal(await page.locator('.import-count-value').first().innerText(), '4', 'four new transactions')
+      await page.locator('.import-done button.primary').click()
+      await page.waitForFunction(() => document.querySelector('.money')?.textContent?.includes('STREAMFLIX'), null, { timeout: 30_000 })
+      await page.waitForSelector('.ui-modal', { state: 'detached', timeout: 5_000 }) // the dialog closes
+
+      // "Open the import folder" opens the core's import folder, whatever the page asks.
+      await app.evaluate(({ shell }) => {
+        globalThis.__openedPaths = []
+        shell.openPath = async (path) => {
+          globalThis.__openedPaths.push(path)
+          return ''
+        }
+      })
+      assert.equal(await page.evaluate(() => window.aide.openImportFolder('/etc')), true)
+      assert.deepEqual((await app.evaluate(() => globalThis.__openedPaths)).map((p) => realpathSync(p)), [realpathSync(importDir)])
+      await closeApp(app)
+    })
+  }
+
   await step('the import folder is the temporary one, not ~/Aide/Import', async () => {
     if (useRealCore) assert.ok(existsSync(importDir), 'the core created the import folder it was given')
     if (!homeAideBefore) assert.ok(!existsSync(join(homedir(), 'Aide')), 'nothing was created in the home folder')
@@ -231,4 +335,87 @@ try {
   console.log('e2e passed')
 } finally {
   rmSync(dataDir, { recursive: true, force: true })
+  rmSync(firstRunDir, { recursive: true, force: true })
 }
+
+/**
+ * An invented OFX statement with a balance: about three months of a current account ending
+ * yesterday, so a forecast follows from it whatever the day the test runs.
+ */
+function inventedOfx(now = new Date()) {
+  const day = (offset) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+  }
+  const rows = []
+  for (let m = 3; m >= 1; m--) {
+    const base = -30 * m
+    rows.push([base + 1, '-1150.00', 'PRLV LOYER FONCIA FICTIVE'])
+    rows.push([base + 3, '-13.49', 'PRLV STREAMFLIX FICTIF'])
+    rows.push([base + 12, '-19.99', 'PRLV TELEPHONE FICTIF'])
+    rows.push([base + 25, '2640.00', 'VIR SALAIRE ATELIER NORD FICTIF'])
+    for (const w of [2, 9, 16, 23]) rows.push([base + w, `-${(48 + w).toFixed(2)}`, 'CB SUPERMARCHE FICTIF'])
+  }
+  rows.push([-2, '-1150.00', 'PRLV LOYER FONCIA FICTIVE'])
+  rows.push([-1, '-38.72', 'CB SUPERMARCHE FICTIF'])
+  const trns = rows
+    .filter(([o]) => o < 0)
+    .sort((a, b) => a[0] - b[0])
+    .map(([o, amt, name], i) => `<STMTTRN>\n<TRNTYPE>${amt.startsWith('-') ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${day(o)}\n<TRNAMT>${amt}\n<FITID>FICT${day(o)}${String(i).padStart(3, '0')}\n<NAME>${name}\n</STMTTRN>`)
+    .join('\n')
+  return `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+<SIGNONMSGSRSV1>
+<SONRS>
+<STATUS>
+<CODE>0
+<SEVERITY>INFO
+</STATUS>
+<DTSERVER>${day(0)}083000
+<LANGUAGE>FRA
+<FI>
+<ORG>Banque Fictive
+<FID>99999
+</FI>
+</SONRS>
+</SIGNONMSGSRSV1>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<TRNUID>${day(0)}083000
+<STATUS>
+<CODE>0
+<SEVERITY>INFO
+</STATUS>
+<STMTRS>
+<CURDEF>EUR
+<BANKACCTFROM>
+<BANKID>99999
+<BRANCHID>00001
+<ACCTID>00000994417
+<ACCTTYPE>CHECKING
+</BANKACCTFROM>
+<BANKTRANLIST>
+<DTSTART>${day(-90)}
+<DTEND>${day(-1)}
+${trns}
+</BANKTRANLIST>
+<LEDGERBAL>
+<BALAMT>2941.18
+<DTASOF>${day(-1)}
+</LEDGERBAL>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>
+`
+}
+
