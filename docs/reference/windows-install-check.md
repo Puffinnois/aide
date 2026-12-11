@@ -95,20 +95,24 @@ To see SmartScreen as a user does, download the installer from the release page 
 
 Fill in one table per run: date, machine (Windows edition and build), installer version and where it came from (run id, release), who ran it and how (by hand, UI Automation, PowerShell reads).
 
-### Run on (date)
+### Run on 2026-12-11
+
+Windows 11 Home, build 26300, x64. Update-test builds 0.1.1 and 0.1.2 from the **Update test builds** run 48870380931 (commit e17c89a); the artifact held only the two test installers. Run by the orchestrator session from WSL: PowerShell for installs and reads, the Claude desktop app's computer-use for the window. The real Aide was not installed; every step used the update-test identity.
+
+**Harness pitfall found on this run.** The Claude desktop app is an MSIX package, and programs started from its session (PowerShell through WSL included) run inside its container: their writes to `%APPDATA%`, part of `%LOCALAPPDATA%` and `HKCU` go to `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\...` and a private registry hive, and the same session reads the merged view. The first launch was started that way, so its data folder was the virtualised one; after **Update and restart** the installer started the app outside the container, on the real (empty) `%APPDATA%\Aide Update Test`, and the data looked lost. Steps 7 to 9 were then repeated with the app started from the Start menu (outside the container), and the data survived. Start the app under test from the Start menu, and read `Installed apps` from Settings, not from a session-started PowerShell.
 
 | Step | Result |
 |---|---|
-| 0 | |
-| 1 | |
-| 2 | |
-| 3 | |
-| 4 | |
-| 5 | |
-| 6 | |
-| 7 | |
-| 8 | |
-| 9 | |
-| 10 | |
+| 0 | No Aide or Aide Update Test installed; none of their folders existed. `vcruntime140.dll` and `vcruntime140_1.dll` present. Python 3.11 present. |
+| 1 | Not run: the installers came through `gh`, so they carried no Mark of the Web. |
+| 2 | Pass. `UpdateTestBuild-Setup-0.1.1.exe /S /currentuser` from a non-elevated session: exit 0, no elevation, installed to `%LOCALAPPDATA%\Programs\UpdateTestBuild`; nothing in `Programs\Aide`. The install pages themselves were not looked at (silent install). |
+| 3 | Pass. Start menu and desktop (OneDrive `Bureau`) shortcuts **Aide Update Test**; uninstall entry under HKCU only (none under HKLM), `DisplayIcon` and `UninstallString` in the install folder. |
+| 4 | Pass. First launch on the first-launch empty state, no passphrase window; `keystore.json` kind `safeStorage`; `aide.db` does not start with `SQLite format 3`. Nothing created under `%APPDATA%\Aide` or `%USERPROFILE%\Aide`. |
+| 5 | Partly. The tray icon is present; closing the window leaves the app running; a second launch brings the same window back. The tray menu could not be opened (the session may only left-click the Windows shell): its items and **Quit** are left to the owner. |
+| 6 | Not run: needs the tray menu and a sign-out. The `Run` value was absent before (start at login off for this build). |
+| 7 | Pass. An invented statement dropped in `%USERPROFILE%\Aide Update Test\Import` moved to `Imported\` within seconds, and Money shows **Current account** with the no-balance prompt. |
+| 8 | Pass. Reinstalling 0.1.1 over 0.1.2 (the installer closed the app) and starting it from the Start menu shows the same account. |
+| 9 | Pass. Within seconds of launch the feed served `latest.yml`, the 0.1.2 blockmap, a 404 for the 0.1.1 blockmap (expected) and the full 0.1.2 installer; `updater.log` records the check, the full download and "New version 0.1.2 has been downloaded". Nothing showed while it downloaded; then the card "Aide 0.1.2 is ready" (text as designed). 0.1.1 stayed installed until the click. **Update and restart** showed "Closing the importer and the database, then restarting…", the app restarted by itself on 0.1.2 (`UpdateTestBuild.exe` file version 0.1.2), no card, the account still there. Not checked: Quit from the tray before installing (9.7), the feed stopped afterwards (9.9), an import during the update (9.10), **What's new** (9.6). |
+| 10 | Left to the owner (see below): an uninstall started from the session would act on the virtualised registry. |
 
-Not checked:
+Not checked: SmartScreen; the tray menu, Quit and start at login; uninstalling; the install pages. To finish by hand: open the tray menu (Open Aide, Status, Start at login, Update and restart when ready, Quit); tick Start at login, sign out and in; uninstall **Aide Update Test** from Settings > Apps > Installed apps and check that `%APPDATA%\Aide Update Test` and `%USERPROFILE%\Aide Update Test` remain. Then delete by hand: `%APPDATA%\Aide Update Test`, `%USERPROFILE%\Aide Update Test`, `%LOCALAPPDATA%\aide-update-test-updater`, `C:\aide-test`, and the virtualised copies `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Aide Update Test` and `...\LocalCache\Local\aide-update-test-updater`.
