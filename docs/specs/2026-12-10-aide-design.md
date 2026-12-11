@@ -360,7 +360,7 @@ Requested by the owner on 2026-12-11: an installed copy updates itself, so a new
 - **Updates come from the project's published GitHub releases.** The app checks at launch and every few hours, downloads a newer installer in the background, and checks it against the sha512 in the release's `latest.yml`. The interface shows that an update is ready; nothing installs until the user chooses "Update and restart", never on quit and never on its own. Before the installer runs, the shell stops the core cleanly (the watcher finishes the file in progress, the database closes), because the installer closes the app.
 - **The update check is the only request Aide makes on its own.** A setting turns it off. A failed check (offline, no release, rate limit, bad download) is logged and tried again later; it never interrupts the user.
 - **Releases.** A version tag that matches `package.json` runs a workflow that tests, builds and self-tests the packaged app on Windows and leaves a draft release. Installed copies see nothing until the owner publishes it.
-- **Code signing is open.** Without a certificate, Windows SmartScreen warns on the first install and an update is checked only against the release's checksum, not a publisher. The owner decides before the first public release.
+- **No code signing**, the owner's decision of 2026-12-11. Windows SmartScreen warns on the first install (the README says how to go past it), and an update is checked against the release's checksum over HTTPS, not against a publisher.
 
 ## 13. Security and privacy
 
@@ -483,6 +483,7 @@ Accepted by the user on 2026-12-10.
 | Languages | English and French from stage 0 |
 | Stage order | Money before email, as in §17 |
 | Repository | Public on GitHub from stage 0 |
+| Code signing | None: the Windows installer and its updates are unsigned (decided 2026-12-11) |
 
 ## 19. Stage 0 as built
 
