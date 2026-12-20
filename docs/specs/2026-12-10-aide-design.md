@@ -593,18 +593,18 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks and the
 - **A second automatic request.** The exchange-rate fetch goes to the ECB, at most once per local day (an hour after a failure), only when an account's currency differs from the display currency, never inside a request. §2, §7.8 and §13 are amended. It can be switched off for test runs (`AIDE_RATES=off`); core tests refuse any request off the loopback address.
 - **Arithmetic for conversion** is in `shared` with BigInt: one division, rounded half away from zero; no floating point touches an amount. The safety buffer is still checked only for accounts in the display currency.
 - **"Tokens only" is narrower than §14.3's wording.** Colours, radii, shadows, motion, type sizes, spacing and recurring component sizes are tokens; hairlines, breakpoints (CSS cannot use custom properties in media queries) and one-off layout dimensions may stay literal. The rule is in the design system README.
-- **The "update ready" indicator, the command palette and the other new patterns** were drawn on the stage's screens first and added to the design system after they were built, in task 9. The published Claude artifact of the design system has not been updated yet.
+- **The "update ready" indicator, the command palette and the other new patterns** were drawn on the stage's screens first and added to the design system after they were built, in task 9. The published Claude artifact of the design system was updated to match on 2026-12-12.
 - **Updates run only in the packaged Windows app.** The check is at launch and every four hours, with a backoff from 30 minutes to four hours after failures, and stops once an update is ready. The interface only ever sees "none", "ready" or "installing". Nothing is relaxed for unsigned builds: the sha512 is always checked, and the publisher check applies only to signed builds, which write a publisher into `app-update.yml`.
 - **The default import folder is `~/<app name>/Import`**, set by the shell, so an update-test build never watches the real folder. It is part of a build's identity, with the data folder, the updater cache and the feed.
 - **Argon2 is loaded only for a passphrase.** Its Windows binary needs the Visual C++ runtime, which a clean machine may lack; the keychain path starts without it.
 - **The packaged build** is configured in `packages/shell` (the app package), passes the installed Electron version to electron-builder, and overrides `tar` to version 8 because electron-builder 26 depends on a `tar` 7 with high-severity advisories.
 - **Hono stays on version 4**: `@hono/node-ws` does not yet accept Hono 5, which also needs Node 22.12.
 
-**Verified on Windows** (2026-12-11, Windows 11, results in `docs/reference/windows-install-check.md`), with the update-test builds: install without admin rights, shortcuts and a per-user uninstall entry, first launch on the keychain path with an encrypted database, the window and tray behaviour, the watched folder, and an update from 0.1.1 to 0.1.2 found, downloaded, verified and installed on "Update and restart" with the data kept.
+**Verified on Windows** (2026-12-11, Windows 11, results in `docs/reference/windows-install-check.md`), with the update-test builds: install without admin rights, shortcuts and a per-user uninstall entry, first launch on the keychain path with an encrypted database, the window and tray behaviour, the watched folder, and an update from 0.1.1 to 0.1.2 found, downloaded, verified and installed on "Update and restart" with the data kept. On 2026-12-12 the owner checked by hand the tray menu and Quit, start at login, and an uninstall that keeps the data and import folders.
 
 **Not verified**
 
-- The tray menu, start at login and uninstalling on the real machine (left to the owner), SmartScreen, and the installer's own pages.
+- SmartScreen and the installer's own pages; in the update, "What's new", quitting before installing, the feed stopped afterwards and an import during the update.
 - A release made from a version tag, and an update of the real Aide from GitHub.
 - The Electron end-to-end tests on the development machine (no virtual display); they run in CI on Linux.
 - macOS and Linux packages (later, §12.1).
