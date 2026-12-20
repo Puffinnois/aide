@@ -614,7 +614,7 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks and the
 
 None of these has been checked on Windows: the uninstall cleanup and the app user model id are exercised only by building the installer in CI.
 
-**Verified with the real releases** (2026-12-20, results in `docs/reference/windows-install-check.md`): the tags `v0.1.0` and `v0.1.1` each ran the release workflow and were published. Aide 0.1.0, installed from the release page through the installer's own pages without admin rights, found 0.1.1 on GitHub at its next launch, downloaded only the changed blocks (1.8 MB of 121 MB), verified it, installed it and reopened at 0.1.1 with its data. The install began nineteen seconds after the download through the explicit "Update and restart" path, which the checking session did not press; whether the owner did is to be confirmed.
+**Verified with the real releases** (2026-12-20, results in `docs/reference/windows-install-check.md`): the tags `v0.1.0` and `v0.1.1` each ran the release workflow and were published. Aide 0.1.0, installed from the release page through the installer's own pages without admin rights, found 0.1.1 on GitHub at its next launch, downloaded only the changed blocks (1.8 MB of 121 MB), verified it, installed it and reopened at 0.1.1 with its data. The install began when the owner clicked "Update and restart", nineteen seconds after the download.
 
 **Not verified**
 
