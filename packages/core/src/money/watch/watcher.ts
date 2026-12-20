@@ -96,6 +96,8 @@ export type ResolveOutcome =
   | { kind: 'changed' }
   | { kind: 'error' }
 
+export type WaitingBytes = { kind: 'bytes'; bytes: Uint8Array } | { kind: 'not-found' } | { kind: 'changed' }
+
 type FileStats = Pick<Stats, 'size' | 'mtimeMs' | 'ino' | 'dev'>
 
 interface Folder {
@@ -242,6 +244,21 @@ export class FolderWatcher {
       }
       const result = await this.importBytes(w.folder, w.name, w.stats, bytes, w.hash, answers, w.id)
       outcome = result === undefined ? { kind: 'error' } : { kind: 'result', result }
+    })
+    return outcome
+  }
+
+  /**
+   * A waiting file's bytes, to preview it with an edited profile; nothing is imported. Read in
+   * the queue, so never while the same file is being imported or moved.
+   */
+  async waitingBytes(id: string): Promise<WaitingBytes> {
+    let outcome: WaitingBytes = { kind: 'not-found' }
+    await this.enqueue(async () => {
+      const w = this.waiting.get(id)
+      if (w === undefined || w.folder.closed) return
+      const bytes = (await this.unchanged(w)) ? await this.readWaiting(w) : undefined
+      outcome = bytes === undefined ? { kind: 'changed' } : { kind: 'bytes', bytes }
     })
     return outcome
   }

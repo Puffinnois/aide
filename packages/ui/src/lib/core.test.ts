@@ -197,6 +197,37 @@ describe('money routes', () => {
     expect(headers.get('authorization')).toBe('Bearer s3cret')
   })
 
+  it('previews an upload with the profile in the options header, and a waiting file with it as the body', async () => {
+    const profile = {
+      version: 1 as const,
+      hasHeader: true,
+      dateFormat: 'DD/MM/YYYY',
+      decimalSeparator: ',' as const,
+      columns: { date: 'Date', description: ['Libellé'] },
+      amount: { kind: 'signed' as const, column: 'Montant', expenses: 'negative' as const },
+    }
+    const preview = { header: ['Date', 'Libellé', 'Montant'], headerLine: 1, headerSignature: 'date|libelle|montant', rows: [], currency: 'EUR', readableRows: 3, skippedRows: 0, inMinor: 100, outMinor: -50 }
+    const upload = fakeFetch(200, { status: 'preview', preview })
+    const file = new Blob(['Date;Libellé;Montant'])
+    const read = await createCoreClient(endpoint, { fetch: upload }).previewImport(file, { profile, currency: 'EUR' })
+    expect(read).toEqual({ status: 'preview', preview })
+    const [url, init] = upload.mock.calls[0]
+    expect(url).toBe('http://127.0.0.1:4100/v1/imports/preview')
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBe(file)
+    const headers = new Headers(init?.headers)
+    expect(JSON.parse(decodeURIComponent(headers.get('x-aide-import-options') ?? ''))).toEqual({ profile, currency: 'EUR' })
+
+    const waiting = fakeFetch(200, { status: 'failed', error: { code: 'csv-header-not-found' } })
+    const failed = await createCoreClient(endpoint, { fetch: waiting }).previewWaiting(id, { profile })
+    expect(failed).toEqual({ status: 'failed', error: { code: 'csv-header-not-found' } })
+    expect(waiting.mock.calls[0][0]).toBe(`http://127.0.0.1:4100/v1/watch/waiting/${id}/preview`)
+    expect(JSON.parse(String(waiting.mock.calls[0][1]?.body))).toEqual({ profile })
+
+    const refused = fakeFetch(409, { error: { code: 'CONFLICT', message: 'The file changed' } })
+    await expect(createCoreClient(endpoint, { fetch: refused }).previewWaiting(id, { profile })).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
   it('rejects a money answer that does not match its schema', async () => {
     const fetch = fakeFetch(200, { items: [{ id, name: 'Current' }] })
     await expect(createCoreClient(endpoint, { fetch }).listAccounts()).rejects.toMatchObject({ code: 'invalid_response' })

@@ -100,11 +100,13 @@ export function createApp(deps: AppDeps, events: ReturnType<typeof createBroadca
   })
 
   // Checked before the body is read: a declared length over the limit is refused at once, and a
-  // chunked body is counted as it streams and cut off at the limit. Only the upload gets more.
+  // chunked body is counted as it streams and cut off at the limit. Only the upload and its
+  // preview get more.
   const tooLarge = { onError: (c: Parameters<typeof apiError>[0]) => apiError(c, 413, 'TOO_LARGE', 'Body too large') }
   const jsonLimit = bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, ...tooLarge })
   const uploadLimit = bodyLimit({ maxSize: MAX_UPLOAD_BYTES, ...tooLarge })
-  app.use(`${API_PREFIX}/*`, (c, next) => (c.req.method === 'POST' && c.req.path === ROUTES.imports ? uploadLimit : jsonLimit)(c, next))
+  const uploads: readonly string[] = [ROUTES.imports, ROUTES.importPreview]
+  app.use(`${API_PREFIX}/*`, (c, next) => (c.req.method === 'POST' && uploads.includes(c.req.path) ? uploadLimit : jsonLimit)(c, next))
 
   const reply = createReply(deps.log)
 

@@ -11,6 +11,7 @@ import {
   AUTH_SCHEME,
   BankProfileListSchema,
   CombinedEstimateResponseSchema,
+  CsvPreviewResultSchema,
   ErrorSchema,
   EstimateResponseSchema,
   EventSchema,
@@ -42,6 +43,7 @@ import {
   type BankProfileOrigin,
   type Category,
   type CoreEvent,
+  type CsvPreviewRequest,
   type ImportAnswers,
   type ImportSettingsPatch,
   type ImportUploadOptions,
@@ -232,6 +234,13 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
         headers: { [IMPORT_OPTIONS_HEADER]: encodeURIComponent(JSON.stringify(options)) },
         body: file,
       }),
+    /** The column check's preview of an edited profile: the same bytes again. Writes nothing. */
+    previewImport: (file: Blob, body: CsvPreviewRequest) =>
+      request(ROUTES.importPreview, CsvPreviewResultSchema, {
+        method: 'POST',
+        headers: { [IMPORT_OPTIONS_HEADER]: encodeURIComponent(JSON.stringify(body)) },
+        body: file,
+      }),
     listImports: (params: Paging = {}) => request(ROUTES.imports + toQuery({ ...params }), ImportRunPageSchema),
     getImport: (runId: string) => request(id(ROUTES.importRun, runId), ImportRunSchema),
     listBankProfiles: (origin?: BankProfileOrigin) =>
@@ -261,6 +270,9 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
     retryWatch: () => request(ROUTES.watchRetry, WatchStatusSchema, { method: 'POST' }),
     importWaiting: (waitingId: string, answers: ImportAnswers) =>
       request(id(ROUTES.watchWaitingImport, waitingId), ImportResultSchema, json('POST', answers)),
+    /** A waiting file read with an edited profile, for the column check. Nothing is imported or moved. */
+    previewWaiting: (waitingId: string, body: CsvPreviewRequest) =>
+      request(id(ROUTES.watchWaitingPreview, waitingId), CsvPreviewResultSchema, json('POST', body)),
 
     /** Keeps an event stream open, reconnecting with exponential backoff. Returns an unsubscribe function. */
     subscribe({ onEvent, onState }: SubscribeOptions): () => void {

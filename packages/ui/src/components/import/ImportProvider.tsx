@@ -7,6 +7,7 @@ import { CoreError } from '../../lib/core'
 import { useCore } from '../../lib/coreContext'
 import { ImporterContext, type Importer } from '../../lib/importer'
 import {
+  bankNameAnswer,
   checkFileBeforeUpload,
   importProblem,
   mergeAnswers,
@@ -258,7 +259,13 @@ export function ImportProvider({ onSeeMoney, children }: { onSeeMoney: () => voi
         onConfirmProfile={(profile: CsvProfile, choices: ProfileChoices) => {
           if (!flow || flow.step.kind !== 'profile') return
           // Coming back to the columns from a later question shows what was chosen, not the proposal.
-          void send(flow, { profile: { profile } }, { ...flow.step, choices })
+          const bank = bankNameAnswer(choices.bankName)
+          void send(flow, { profile: { profile, ...bank } }, { ...flow.step, choices })
+        }}
+        onUseProfile={(profileId: string) => {
+          if (!flow || flow.step.kind !== 'profile') return
+          // A later question (the currency) can still go back to the columns.
+          void send(flow, { profileId }, flow.step)
         }}
         onAnswer={(answers: ImportAnswers) => {
           if (!flow) return

@@ -11,5 +11,5 @@ export {
   type ShippedProfile,
   type ShippedProfileFile,
 } from './loader.js'
-export { csvHeaderSignatures, matchCsvProfile, readCsvStatement, type ReadCsvOptions, type ReadCsvResult } from './match.js'
+export { csvHeaderSignatures, matchCsvProfile, previewCsvWith, readCsvStatement, type ReadCsvOptions, type ReadCsvResult } from './match.js'
 export { readHeaderCell, type HeaderReading, type HeaderRole } from './vocabulary.js'

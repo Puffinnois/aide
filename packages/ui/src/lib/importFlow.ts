@@ -1,6 +1,7 @@
 // The import flow's pure parts (design: stage-2/Import.dc.html): what step an answer from the core
-// leads to, the column check's choices and the profile they make, the words for a failure or a
-// skipped row (as i18n keys), and the waiting files as the Money view lists them. No React here.
+// leads to, the column check's choices, the profile they make and the preview shown for it, the
+// words for a failure or a skipped row (as i18n keys), and the waiting files as the Money view
+// lists them. No React here.
 import {
   CsvProfileSchema,
   MAX_UPLOAD_BYTES,
@@ -11,6 +12,7 @@ import {
   type CsvColumns,
   type CsvInference,
   type CsvPreview,
+  type CsvPreviewResult,
   type CsvProfile,
   type CsvProfileField,
   type ImportAnswers,
@@ -27,10 +29,16 @@ export type ImportedResult = Extract<ImportResult, { status: 'imported' }>
 export type NeedsProfileResult = Extract<ImportResult, { status: 'needs-profile' }>
 export type NeedsInputResult = Extract<ImportResult, { status: 'needs-input' }>
 
+/** Where the file is: its bytes, read once in the interface, or the core's waiting file. */
+export type ImportSource = { kind: 'upload'; file: Blob } | { kind: 'waiting'; id: string }
+
 export type ImportStep =
   | { kind: 'working' }
-  /** `choices`: what the user had chosen, when they come back to the columns from a later question. */
-  | { kind: 'profile'; inference: CsvInference; choices?: ProfileChoices }
+  /**
+   * `suggestions`: saved or shipped profiles that read every row, to offer before the columns.
+   * `choices`: what the user had chosen, when they come back to the columns from a later question.
+   */
+  | { kind: 'profile'; inference: CsvInference; suggestions: string[]; choices?: ProfileChoices }
   | { kind: 'input'; needs: ImportNeed[]; format: ImportFormat | null; candidates: string[]; dates: { first: string; last: string } | null }
   | { kind: 'done'; result: ImportedResult }
   | { kind: 'failed'; problem: ImportProblem; code: string }
@@ -41,7 +49,7 @@ export function stepFromResult(result: ImportResult): ImportStep {
     case 'imported':
       return { kind: 'done', result }
     case 'needs-profile':
-      return { kind: 'profile', inference: result.inference }
+      return { kind: 'profile', inference: result.inference, suggestions: result.suggestions }
     case 'needs-input':
       return { kind: 'input', needs: result.needs, format: result.format, candidates: result.accountCandidates, dates: result.dates }
     case 'failed':
@@ -208,6 +216,8 @@ export interface ProfileChoices {
   decimalSeparator: ',' | '.'
   /** How a single amount column writes money out. */
   expenses: 'negative' | 'positive'
+  /** The bank's name as the user typed it; it changes nothing the file reads. */
+  bankName?: string
 }
 
 /** How many columns the file has: its header's, or its widest preview row's. */
@@ -331,14 +341,89 @@ export function profileFromChoices(
   return checked.success ? { ok: true, profile: checked.data } : { ok: false, problem: { kind: 'invalid' } }
 }
 
-/** Whether the user changed what the core's preview and totals were counted with. */
-export function choicesChangeTotals(initial: ProfileChoices, now: ProfileChoices): boolean {
+/** Whether the user changed how the file is read, so the proposal's preview and totals no longer hold. */
+export function choicesChangeReading(initial: ProfileChoices, now: ProfileChoices): boolean {
   return (
+    initial.dateFormat !== now.dateFormat ||
     initial.decimalSeparator !== now.decimalSeparator ||
     initial.expenses !== now.expenses ||
     initial.roles.length !== now.roles.length ||
     initial.roles.some((r, i) => r !== now.roles[i])
   )
+}
+
+/**
+ * What the column check needs the core to read: nothing while the choices are the proposal's
+ * (its preview stands), the edited profile, or nothing yet when the choices make no profile.
+ */
+export type PreviewWanted = { kind: 'proposal' } | { kind: 'edited'; profile: CsvProfile } | { kind: 'invalid' }
+
+export function previewWanted(inference: CsvInference, initial: ProfileChoices, choices: ProfileChoices): PreviewWanted {
+  if (!choicesChangeReading(initial, choices)) return { kind: 'proposal' }
+  const built = profileFromChoices(inference.profile, inference.preview.header, choices)
+  return built.ok ? { kind: 'edited', profile: built.profile } : { kind: 'invalid' }
+}
+
+/**
+ * How sure the totals line and the confirm button can be. `known`: the preview shown is the one
+ * for these choices. `counting`: the core is reading them; the rows are the last ones read.
+ * `at-import`: the choices make no profile yet, or the core could not be asked; the totals are
+ * counted at import, as before previews existed. `unreadable`: the core read the file with these
+ * choices and no row came out, so an import would fail.
+ */
+export type TotalsState = 'known' | 'counting' | 'at-import' | 'unreadable'
+
+export interface ShownPreview {
+  preview: CsvPreview
+  totals: TotalsState
+}
+
+/** The core's answer for the edited profile, as the query holds it. */
+export interface PreviewAnswer {
+  /** False while the choices are still changing (the debounce): the answer, if any, is for older ones. */
+  settled: boolean
+  data: CsvPreviewResult | undefined
+  /** True when `data` is a previous profile's answer, kept while the new one is read. */
+  placeholder: boolean
+  /** The request failed: the core is unreachable, or the waiting file changed. */
+  error: boolean
+}
+
+/** The rows and totals the column check shows for the user's choices. */
+export function shownPreview(proposal: CsvPreview, wanted: PreviewWanted, answer: PreviewAnswer): ShownPreview {
+  if (wanted.kind === 'proposal') return { preview: proposal, totals: 'known' }
+  if (wanted.kind === 'invalid' || answer.error) return { preview: proposal, totals: 'at-import' }
+  const read = answer.data?.status === 'preview' ? answer.data.preview : proposal
+  if (!answer.settled || answer.data === undefined || answer.placeholder) return { preview: read, totals: 'counting' }
+  if (answer.data.status === 'failed') return { preview: proposal, totals: 'unreadable' }
+  return { preview: answer.data.preview, totals: 'known' }
+}
+
+/**
+ * The bank name as the core takes it with a confirmed profile: it names the saved profile and,
+ * through it, a new account ("Banque Exemple ••• 4417"). Empty means none: the core falls back to
+ * the file's name.
+ */
+export function bankNameAnswer(typed: string | undefined): { name: string; institution: string } | undefined {
+  const name = (typed ?? '').trim().replace(/\s+/g, ' ').slice(0, 120).trim()
+  return name === '' ? undefined : { name, institution: name }
+}
+
+/**
+ * The suggested profiles the interface can name, best first, as the core ordered them. A name
+ * offered twice is offered once, the better one: choosing a suggestion for a new layout saves a
+ * user copy under the same name, and the user cannot tell two such choices apart.
+ */
+export function namedSuggestions(ids: readonly string[], profiles: readonly { id: string; name: string }[] | undefined): { id: string; name: string }[] {
+  if (profiles === undefined) return []
+  const byId = new Map(profiles.map((p) => [p.id, p.name]))
+  const seen = new Set<string>()
+  return ids.flatMap((id) => {
+    const name = byId.get(id)
+    if (name === undefined || seen.has(name)) return []
+    seen.add(name)
+    return [{ id, name }]
+  })
 }
 
 /** The proposal's guess for a field, when the core is unsure of it (below 0.8). */

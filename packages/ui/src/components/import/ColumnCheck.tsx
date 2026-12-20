@@ -1,60 +1,94 @@
 import type { TFunction } from 'i18next'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CsvInference, CsvProfile } from '@aide/shared'
+import { Input, Label, Text, TextField } from 'react-aria-components'
+import type { CsvInference, CsvPreviewRequest, CsvProfile } from '@aide/shared'
 import { useFormat, minorToDecimal } from '../../lib/format'
 import { parse } from '../../lib/dates'
 import {
-  choicesChangeTotals,
   columnCount,
   dateOrderQuestion,
   doubt,
   initialChoices,
+  namedSuggestions,
+  previewWanted,
   profileFromChoices,
   roleField,
   roleOptions,
+  shownPreview,
   type ColumnRole,
+  type ImportSource,
   type MappingProblem,
   type ProfileChoices,
 } from '../../lib/importFlow'
+import { useBankProfiles, useCsvPreview } from '../../lib/queries'
+import { useDebounced } from '../../lib/useDebounced'
 import { Button } from '../ui/Button'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { Segmented } from '../ui/Segmented'
 import { Select } from '../ui/Select'
+import { Skeleton } from '../ui/Skeleton'
 
 interface Props {
   inference: CsvInference
+  /** The file, for the core to read again with the user's corrections. */
+  source: ImportSource
+  /** Saved or shipped profiles that read every row of this file, best first. */
+  suggestions: readonly string[]
   /** What the user chose before going on to a later question and coming back. */
   choices?: ProfileChoices
   onConfirm: (profile: CsvProfile, choices: ProfileChoices) => void
+  /** Import with one of the suggested profiles instead. */
+  onUseProfile: (profileId: string) => void
   onCancel: () => void
 }
 
 const DELIMITER_KEY = { ',': 'comma', ';': 'semicolon', '\t': 'tab', '|': 'pipe' } as const
+/** Long enough that picking roles column after column asks the core once, at the end. */
+const PREVIEW_DELAY_MS = 350
 
 /**
  * "Check how to read this file" (design: Import.dc.html, step 2): the core's reading of an
  * unknown CSV, a role picker over each column, the first rows as written, the date order when
- * the dates read both ways, and what the import would write. Confirming sends the profile with
- * the user's corrections; the core saves it, so the next file from this bank imports silently.
+ * the dates read both ways, and what the import would write. After a correction the core reads
+ * the file again with it, so the rows, totals and count follow the user's choices. A bank Aide
+ * already knows the layout of is offered first. Confirming sends the profile with the user's
+ * corrections and the bank's name; the core saves it, so the next file from this bank imports
+ * silently.
  */
-export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }: Props) {
+export function ColumnCheck({ inference, source, suggestions, choices: earlier, onConfirm, onUseProfile, onCancel }: Props) {
   const { t, i18n } = useTranslation()
   const f = useFormat()
   const initial = useMemo(() => initialChoices(inference), [inference])
   const [choices, setChoices] = useState<ProfileChoices>(earlier ?? initial)
   const [problem, setProblem] = useState<MappingProblem | null>(null)
   const problemId = useId()
-  const { profile, preview } = inference
-  const width = columnCount(preview)
+  const summaryId = useId()
+  const { profile } = inference
+  const width = columnCount(inference.preview)
   const options = roleOptions(inference).map((r) => ({ id: r, label: t(`import.profile.roles.${r}`) }))
   const question = dateOrderQuestion(inference, choices)
-  const edited = choicesChangeTotals(initial, choices)
   const decimalDoubt = doubt(inference, 'decimalSeparator')
   const singleAmount =
     choices.roles.includes('amount') && !choices.roles.some((r) => r === 'debit' || r === 'credit' || r === 'indicator')
   const askSign = singleAmount && (profile.amount.kind !== 'signed' || doubt(inference, 'sign') !== null)
   const dateReason = inference.fields.find((g) => g.field === 'dateFormat')?.reason
+
+  // The core reads the file again once the choices stop changing; until then the totals say so.
+  const wanted = useMemo(() => previewWanted(inference, initial, choices), [inference, initial, choices])
+  const request = useMemo<CsvPreviewRequest | null>(() => (wanted.kind === 'edited' ? { profile: wanted.profile } : null), [wanted])
+  const settledRequest = useDebounced(request, PREVIEW_DELAY_MS)
+  const query = useCsvPreview(source, settledRequest)
+  const { preview, totals } = shownPreview(inference.preview, wanted, {
+    // By content: typing the bank's name makes a new but equal request, which is no new reading.
+    settled: JSON.stringify(settledRequest) === JSON.stringify(request),
+    data: settledRequest === null ? undefined : query.data,
+    placeholder: query.isPlaceholderData,
+    error: query.isError,
+  })
+
+  const profiles = useBankProfiles()
+  const known = namedSuggestions(suggestions, profiles.data?.items)
 
   const encodingWindows = profile.encoding === 'windows-1252' || inference.fields.some((g) => g.field === 'encoding' && g.reason === 'not-utf-8')
   const longDate = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -75,17 +109,38 @@ export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }
     else setProblem(built.problem)
   }
 
-  const summary = edited
-    ? t('import.profile.summaryEdited', { shown: preview.rows.length })
-    : [
-        t('import.profile.summary', { shown: preview.rows.length, count: preview.readableRows, out: amount(Math.abs(preview.outMinor)), in: amount(preview.inMinor) }),
-        preview.skippedRows > 0 ? t('import.profile.willSkip', { count: preview.skippedRows }) : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
+  const summary =
+    totals === 'known'
+      ? [
+          t('import.profile.summary', { shown: preview.rows.length, count: preview.readableRows, out: amount(Math.abs(preview.outMinor)), in: amount(preview.inMinor) }),
+          preview.skippedRows > 0 ? t('import.profile.willSkip', { count: preview.skippedRows }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : totals === 'unreadable'
+        ? t('import.profile.summaryUnreadable')
+        : t('import.profile.summaryEdited', { shown: preview.rows.length })
 
   return (
     <div className="column-check">
+      {known.length > 0 && (
+        <section className="import-suggestions" aria-label={t('import.profile.suggestionsLabel')}>
+          <p className="import-suggestions-intro">
+            {known.length === 1 ? t('import.profile.suggestionOne', { bank: known[0]?.name }) : t('import.profile.suggestionMany')}
+          </p>
+          <ul className="import-suggestion-list">
+            {known.map((s) => (
+              <li key={s.id} className="import-suggestion">
+                {known.length > 1 && <span className="import-suggestion-name">{s.name}</span>}
+                <Button size="small" onPress={() => onUseProfile(s.id)} aria-label={t('import.profile.useSuggestionLabel', { bank: s.name })}>
+                  {t('import.profile.useSuggestion')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className="caption">{t('import.profile.suggestionOr')}</p>
+        </section>
+      )}
       <div className="import-facts">
         <span>
           {t('import.profile.separator')} <strong>{profile.delimiter ? t(`import.profile.separators.${DELIMITER_KEY[profile.delimiter]}`) : '—'}</strong>
@@ -119,7 +174,7 @@ export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }
         )}
       </div>
 
-      <div className="import-table-wrap" role="region" aria-label={t('import.profile.table')} tabIndex={0}>
+      <div className="import-table-wrap" role="region" aria-label={t('import.profile.table')} aria-busy={totals === 'counting'} tabIndex={0}>
         <table className="import-table">
           <thead>
             <tr>
@@ -137,7 +192,7 @@ export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }
                       className="import-role"
                     />
                     <div className="import-col-name">
-                      {preview.header?.[i]?.trim() || t('import.profile.columnN', { n: i + 1 })}
+                      {inference.preview.header?.[i]?.trim() || t('import.profile.columnN', { n: i + 1 })}
                       {unsure && <span className="pill warning">{t('import.profile.check')}</span>}
                     </div>
                   </th>
@@ -200,6 +255,19 @@ export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }
         />
       )}
 
+      <TextField
+        className="field import-bank"
+        value={choices.bankName ?? ''}
+        onChange={(bankName) => setChoices((c) => ({ ...c, bankName }))}
+        maxLength={120}
+      >
+        <Label className="ui-field-label">{t('import.profile.bankName')}</Label>
+        <Input className="ui-input" placeholder={t('import.profile.bankNamePlaceholder')} autoComplete="off" />
+        <Text slot="description" className="field-hint">
+          {t('import.profile.bankNameHint')}
+        </Text>
+      </TextField>
+
       {problem && (
         <p id={problemId} className="import-problem" role="alert">
           {problemText(problem, t)}
@@ -207,13 +275,23 @@ export function ColumnCheck({ inference, choices: earlier, onConfirm, onCancel }
       )}
 
       <div className="import-foot">
-        <span className="caption">{summary}</span>
+        {/* Polite: a screen reader hears the new totals once the core has counted them. */}
+        <span id={summaryId} className="caption" aria-live="polite">
+          {totals === 'counting' ? (
+            <span className="import-counting">
+              <span className="visually-hidden">{t('import.profile.counting')}</span>
+              <Skeleton width="30ch" />
+            </span>
+          ) : (
+            summary
+          )}
+        </span>
         <div className="import-actions">
           <Button variant="ghost" onPress={onCancel}>
             {t('import.profile.cancel')}
           </Button>
-          <Button variant="primary" onPress={confirm} aria-describedby={problem ? problemId : undefined}>
-            {edited ? t('import.profile.confirmEdited') : t('import.profile.confirm', { count: preview.readableRows })}
+          <Button variant="primary" onPress={confirm} aria-describedby={problem ? problemId : summaryId}>
+            {totals === 'known' ? t('import.profile.confirm', { count: preview.readableRows }) : t('import.profile.confirmEdited')}
           </Button>
         </div>
       </div>

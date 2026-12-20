@@ -1,8 +1,17 @@
 // Finding the profile for a CSV file, and the one entry point the importer needs: a file in,
 // either its statements (with the profile used) or "needs profile" with a proposal and a preview.
-import { CSV_DELIMITERS, csvProfileColumns, headerSignature, type BankProfile, type CsvInference } from '@aide/shared'
+import {
+  CSV_DELIMITERS,
+  csvProfileColumns,
+  headerSignature,
+  type BankProfile,
+  type CsvInference,
+  type CsvPreviewResult,
+  type CsvProfile,
+} from '@aide/shared'
 import { guarded } from '../parsers/common.js'
-import { decodeCsv, HEADER_SEARCH_ROWS, parseCsv, readCsvRecords, type CsvParseOptions } from '../parsers/csv.js'
+import { decodeCsv, HEADER_SEARCH_ROWS, parseCsv, previewCsv, readCsvRecords, type CsvParseOptions } from '../parsers/csv.js'
+import { detectFormat } from '../parsers/detect.js'
 import type { ParseError, ParseResult } from '../types.js'
 import { inferCsvProfile } from './infer.js'
 
@@ -123,4 +132,18 @@ function read(
     .slice(0, 5)
     .map((p) => p.id)
   return { status: 'needs-profile', inference: inferred.inference, suggestions }
+}
+
+/**
+ * A file read with a profile the user is still editing in the column check: the first rows and
+ * the whole file's counts and totals, the same preview a proposal carries, so the dialog can show
+ * what its corrections give before anything is imported. Pure: nothing is stored. Never throws.
+ */
+export function previewCsvWith(bytes: Uint8Array, profile: CsvProfile, options: CsvParseOptions & { rows?: number } = {}): CsvPreviewResult {
+  // An empty file is refused by previewCsv's own checks, as an import would refuse it.
+  const format = bytes.length === 0 ? 'csv' : detectFormat(bytes)
+  if (format === undefined) return { status: 'failed', error: { code: 'format-unknown' } }
+  if (format !== 'csv') return { status: 'failed', error: { code: 'profile-not-applicable', detail: format } }
+  const read = previewCsv(bytes, profile, { ...options, rows: options.rows ?? 10 })
+  return read.ok ? { status: 'preview', preview: read.preview } : { status: 'failed', error: read.error }
 }

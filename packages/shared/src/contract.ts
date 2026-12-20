@@ -175,6 +175,7 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   PATCH  /v1/transactions/:id               (TransactionPatch) -> Transaction
  *
  *   POST   /v1/imports                        (file bytes; ImportUploadOptions header) -> ImportResult
+ *   POST   /v1/imports/preview                (file bytes; CsvPreviewRequest header) -> CsvPreviewResult (writes nothing)
  *   GET    /v1/imports                        (PagingQuery) -> ImportRunPage
  *   GET    /v1/imports/:id                    -> ImportRun
  *
@@ -197,6 +198,7 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   GET    /v1/watch                          -> WatchStatus
  *   POST   /v1/watch/retry                    -> WatchStatus
  *   POST   /v1/watch/waiting/:id/import       (ImportAnswers) -> ImportResult
+ *   POST   /v1/watch/waiting/:id/preview      (CsvPreviewRequest) -> CsvPreviewResult (writes nothing)
  */
 export const ROUTES = {
   status: `${API_PREFIX}/status`,
@@ -213,6 +215,7 @@ export const ROUTES = {
   transactions: `${API_PREFIX}/transactions`,
   transaction: `${API_PREFIX}/transactions/:id`,
   imports: `${API_PREFIX}/imports`,
+  importPreview: `${API_PREFIX}/imports/preview`,
   importRun: `${API_PREFIX}/imports/:id`,
   bankProfiles: `${API_PREFIX}/bank-profiles`,
   /** A shipped profile's id holds a slash ("fr/example-bank"): it is passed as is, not encoded. */
@@ -228,6 +231,7 @@ export const ROUTES = {
   watch: `${API_PREFIX}/watch`,
   watchRetry: `${API_PREFIX}/watch/retry`,
   watchWaitingImport: `${API_PREFIX}/watch/waiting/:id/import`,
+  watchWaitingPreview: `${API_PREFIX}/watch/waiting/:id/preview`,
 } as const
 
 /** Fills a route's `:name` parameters: routePath(ROUTES.account, { id }). */

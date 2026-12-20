@@ -29,6 +29,8 @@ import {
   type ConvertedTotals,
   type ExchangeRates,
   type CoreEvent,
+  type CsvPreviewRequest,
+  type CsvPreviewResult,
   type ImportAnswers,
   type ImportResult,
   type ImportSummary,
@@ -47,7 +49,7 @@ import { accountsToAnalyse, runAnalysisForAccounts, type AccountAnalysis, type R
 import { BalanceService } from './balances.js'
 import { importStatement, type ImportOptions } from './import/importer.js'
 import { MerchantService } from './merchants/service.js'
-import { readCsvStatement } from './profiles/match.js'
+import { previewCsvWith, readCsvStatement } from './profiles/match.js'
 import { MoneyQueries, type AccountStats } from './queries.js'
 import { createMoneyStores, type MoneyStores } from './stores/index.js'
 
@@ -161,6 +163,14 @@ export class MoneyService {
     const csv = readCsvStatement(bytes, { profiles: this.stores.bankProfiles.list(), profileId: null })
     if (csv.status !== 'needs-profile') return undefined
     return { status: 'needs-profile', run, inference: csv.inference, suggestions: csv.suggestions }
+  }
+
+  /**
+   * The column check's preview of an edited profile: what importing these bytes with it would
+   * read. Writes nothing (no run, no profile, no transaction) and announces nothing.
+   */
+  previewCsv(bytes: Uint8Array, request: CsvPreviewRequest): CsvPreviewResult {
+    return previewCsvWith(bytes, request.profile, request.currency === undefined ? {} : { currency: request.currency })
   }
 
   // Analysis

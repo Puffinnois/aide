@@ -1,7 +1,7 @@
 // Ties the watched folders to the settings and the money service: starts the watcher with the
 // stored settings, restarts it when they change, retries waiting files when the service says
 // they may now import, and announces the watcher's status.
-import type { CoreEvent, ImportAnswers, ImportSettings, ImportSettingsPatch, WatchStatus } from '@aide/shared'
+import type { CoreEvent, CsvPreviewRequest, CsvPreviewResult, ImportAnswers, ImportSettings, ImportSettingsPatch, WatchStatus } from '@aide/shared'
 import type { Clock } from '../../clock.js'
 import type { Db } from '../../db/open.js'
 import type { MoneyService } from '../service.js'
@@ -79,6 +79,13 @@ export class WatchController {
 
   resolve(id: string, answers: ImportAnswers): Promise<ResolveOutcome> {
     return this.watcher.resolveWaiting(id, answers)
+  }
+
+  /** A waiting file read with an edited profile, for the column check. Nothing is imported or moved. */
+  async preview(id: string, request: CsvPreviewRequest): Promise<{ kind: 'result'; result: CsvPreviewResult } | { kind: 'not-found' } | { kind: 'changed' }> {
+    const read = await this.watcher.waitingBytes(id)
+    if (read.kind !== 'bytes') return read
+    return { kind: 'result', result: this.options.money.previewCsv(read.bytes, request) }
   }
 
   /** For tests: resolves once queued files are handled. */

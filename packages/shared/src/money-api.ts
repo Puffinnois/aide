@@ -11,7 +11,7 @@
 //   currency, and combined figures are converted to the display currency first (rates.ts), with
 //   the rates they used and what they left out.
 import { z } from 'zod'
-import { BankProfileOriginSchema, BankProfileSchema, CsvProfileSchema } from './bank-profile.js'
+import { BankProfileOriginSchema, BankProfileSchema, CsvPreviewSchema, CsvProfileSchema } from './bank-profile.js'
 import { IsoDateSchema } from './dates.js'
 import {
   AccountSchema,
@@ -24,6 +24,7 @@ import {
   CategorySchema,
   ForecastSchema,
   IdSchema,
+  ImportErrorSchema,
   ImportRunSchema,
   MerchantSchema,
   MonthlyEstimateLineSchema,
@@ -339,6 +340,29 @@ export const ImportUploadOptionsSchema = z.strictObject({
 export type ImportUploadOptions = z.infer<typeof ImportUploadOptionsSchema>
 
 export const IMPORT_OPTIONS_HEADER = 'x-aide-import-options'
+
+/**
+ * Reading a CSV file with a profile the user is still editing in the column check, to show the
+ * rows and totals that profile would give. Nothing is written: no run, no profile, no
+ * transaction. An upload sends the file's bytes again with this, JSON then percent-encoded, in
+ * IMPORT_OPTIONS_HEADER; a file waiting in the watched folder sends it as the JSON body.
+ */
+export const CsvPreviewRequestSchema = z.strictObject({
+  profile: CsvProfileSchema,
+  /** For a file that names no currency: amounts are read with its decimals. Else two decimals. */
+  currency: CurrencySchema.optional(),
+})
+export type CsvPreviewRequest = z.infer<typeof CsvPreviewRequestSchema>
+
+export const CsvPreviewResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('preview'), preview: CsvPreviewSchema }),
+  /**
+   * The file cannot be read this way at all (no header with these columns, no readable row, not
+   * a CSV file): the same codes an import would fail with.
+   */
+  z.object({ status: z.literal('failed'), error: ImportErrorSchema }),
+])
+export type CsvPreviewResult = z.infer<typeof CsvPreviewResultSchema>
 
 /** Same as the core's statement size limit: larger files are refused before they are read. */
 export const MAX_UPLOAD_BYTES = 16 * 1024 * 1024
