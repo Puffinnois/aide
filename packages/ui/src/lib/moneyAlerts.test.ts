@@ -3,7 +3,7 @@ import { AlertListSchema, type Alert } from '@aide/shared'
 import { i18n } from '../i18n'
 import { moneyAlertText } from '../i18n/moneyAlerts'
 import { fmtShort } from './dates'
-import { minorToDecimal } from './format'
+import { minorToDecimal, trueMinus } from './format'
 import * as rec from './testdata/recorded'
 
 const recorded = AlertListSchema.parse(rec.alerts).items
@@ -48,6 +48,17 @@ describe('minorToDecimal', () => {
     expect(minorToDecimal(-5, 'EUR')).toBe('-0.05')
     expect(minorToDecimal(1234, 'JPY')).toBe('1234')
     expect(minorToDecimal(1, 'KWD')).toBe('0.001')
+  })
+})
+
+describe('trueMinus', () => {
+  it('draws the minus sign in place of the hyphen Intl writes', () => {
+    for (const locale of ['en', 'fr']) {
+      const written = trueMinus(new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(-64.18))
+      expect(written).toContain('\u2212')
+      expect(written).not.toContain('-')
+    }
+    expect(trueMinus('+€12.00')).toBe('+€12.00')
   })
 })
 

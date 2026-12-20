@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Hono 5 waits for @hono/node-ws, which declares hono ^4, and needs Node 22.12.
+      - dependency-name: hono
+        update-types: ['version-update:semver-major']
+      # The types follow the lowest Node the tooling runs on (engines: >=22), not the latest.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-and-patch:
         update-types:

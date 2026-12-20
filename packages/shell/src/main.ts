@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { AideBridgeInfo } from '@aide/shared'
@@ -42,6 +42,14 @@ const onWsl = process.platform === 'linux' && /microsoft/i.test(release())
 if (!selfTest && onWsl && !app.commandLine.hasSwitch('ozone-platform')) app.commandLine.appendSwitch('ozone-platform', 'x11')
 
 if (!selfTest && process.env.AIDE_DATA_DIR) app.setPath('userData', resolve(process.env.AIDE_DATA_DIR))
+
+// Windows files notifications and the taskbar entry under an app user model id, which must be the
+// one the installer's shortcuts carry (electron-builder.yml: appId, repeated in the packed
+// package.json). Unset when running from source, where there is no shortcut.
+if (!selfTest && process.platform === 'win32' && app.isPackaged) {
+  const id = packedAppUserModelId()
+  if (id) app.setAppUserModelId(id)
+}
 
 let mainWindow: BrowserWindow | null = null
 let core: CoreProcess | null = null
@@ -98,6 +106,15 @@ async function stopCore(timeoutMs?: number): Promise<void> {
   const stopping = core
   core = null
   if (stopping) await stopping.stop(timeoutMs)
+}
+
+function packedAppUserModelId(): string | null {
+  try {
+    const meta = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')) as { appUserModelId?: unknown }
+    return typeof meta.appUserModelId === 'string' && meta.appUserModelId !== '' ? meta.appUserModelId : null
+  } catch {
+    return null
+  }
 }
 
 function fail(error: unknown, title = 'Aide could not start'): void {
