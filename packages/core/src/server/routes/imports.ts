@@ -3,8 +3,11 @@
 // An upload is the file's raw bytes as the request body: no multipart parsing, so no parser of
 // our own to get wrong, and the body limit (MAX_UPLOAD_BYTES, applied in app.ts before anything
 // is buffered) bounds it. The options travel as percent-encoded JSON in IMPORT_OPTIONS_HEADER.
-// The filename in them is a label for the history; nothing builds a path from it.
+// The filename in them is a label for the history; nothing builds a path from it. The preview
+// route takes the bytes the same way, with a CsvPreviewRequest in that header.
 import {
+  CsvPreviewRequestSchema,
+  CsvPreviewResultSchema,
   IMPORT_OPTIONS_HEADER,
   ImportUploadOptionsSchema,
   ImportResultSchema,
@@ -15,19 +18,19 @@ import {
   type ImportUploadOptions,
 } from '@aide/shared'
 import type { Hono } from 'hono'
+import type { z } from 'zod'
 import type { MoneyService } from '../../money/service.js'
 import type { ImportInput } from '../../money/service.js'
 import { badRequest, notFound, readId, readQuery, type Reply } from '../http.js'
 
-function uploadOptions(header: string | undefined): { ok: true; options: ImportUploadOptions } | { ok: false; message: string } {
-  if (header === undefined || header === '') return { ok: true, options: {} }
+function headerJson<S extends z.ZodType>(header: string | undefined, schema: S): { ok: true; options: z.infer<S> } | { ok: false; message: string } {
   let json: unknown
   try {
-    json = JSON.parse(decodeURIComponent(header))
+    json = JSON.parse(decodeURIComponent(header ?? ''))
   } catch {
     return { ok: false, message: `${IMPORT_OPTIONS_HEADER}: must be percent-encoded JSON` }
   }
-  const parsed = ImportUploadOptionsSchema.safeParse(json)
+  const parsed = schema.safeParse(json)
   if (!parsed.success) {
     const message = parsed.error.issues
       .slice(0, 5)
@@ -38,7 +41,24 @@ function uploadOptions(header: string | undefined): { ok: true; options: ImportU
   return { ok: true, options: parsed.data }
 }
 
+function uploadOptions(header: string | undefined): { ok: true; options: ImportUploadOptions } | { ok: false; message: string } {
+  if (header === undefined || header === '') return { ok: true, options: {} }
+  return headerJson(header, ImportUploadOptionsSchema)
+}
+
 export function importRoutes(app: Hono, money: MoneyService, reply: Reply): void {
+  // The column check's preview of an edited profile: the same bytes again, with the profile in
+  // the options header (required). Nothing is written and no event is sent.
+  app.post(ROUTES.importPreview, async (c) => {
+    const header = c.req.header(IMPORT_OPTIONS_HEADER)
+    if (header === undefined || header === '') return badRequest(c, `${IMPORT_OPTIONS_HEADER}: the profile to read the file with is required`)
+    const request = headerJson(header, CsvPreviewRequestSchema)
+    if (!request.ok) return badRequest(c, request.message)
+    const bytes = new Uint8Array(await c.req.arrayBuffer())
+    if (bytes.length === 0) return badRequest(c, 'The body must be the statement file')
+    return reply(c, CsvPreviewResultSchema, money.previewCsv(bytes, request.options))
+  })
+
   app.post(ROUTES.imports, async (c) => {
     const options = uploadOptions(c.req.header(IMPORT_OPTIONS_HEADER))
     if (!options.ok) return badRequest(c, options.message)

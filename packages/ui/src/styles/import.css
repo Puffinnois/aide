@@ -40,6 +40,17 @@
 .import-role .ui-select-button { width: 100%; font-weight: 500; }
 .import-col-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); margin-top: var(--space-1); color: var(--muted); font-weight: 500; }
 .import-question { margin-top: var(--space-4); }
+.import-bank { margin-top: var(--space-5); max-width: 46ch; }
+.import-counting { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.import-suggestions {
+  margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent-soft);
+}
+.import-suggestions-intro { margin: 0; font: var(--type-body-strong); color: var(--text); }
+.import-suggestion-list { list-style: none; margin: var(--space-2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.import-suggestion { display: inline-flex; align-items: center; gap: var(--space-2); }
+.import-suggestion-name { font: var(--type-small); color: var(--text); }
+.import-suggestions .caption { margin: 0; }
 .import-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); }
 .import-foot .caption { font-size: var(--type-card-heading-size); max-width: 62ch; }
 .import-foot .import-actions { margin-left: auto; }

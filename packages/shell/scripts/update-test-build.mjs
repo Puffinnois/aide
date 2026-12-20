@@ -45,7 +45,13 @@ export function updateTestConfig(base, version, output) {
     productName: UPDATE_TEST.productName,
     // The packed package.json: its productName names the data folder and the import folder, its
     // name the updater cache (%LOCALAPPDATA%\aide-update-test-updater).
-    extraMetadata: { ...base.extraMetadata, name: UPDATE_TEST.packageName, productName: UPDATE_TEST.productName, version },
+    extraMetadata: {
+      ...base.extraMetadata,
+      name: UPDATE_TEST.packageName,
+      productName: UPDATE_TEST.productName,
+      appUserModelId: UPDATE_TEST.appId,
+      version,
+    },
     directories: { ...base.directories, output },
     win: { ...base.win, executableName: UPDATE_TEST.executableName },
     nsis: {

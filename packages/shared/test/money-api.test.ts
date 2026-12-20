@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   AlertQuerySchema,
+  CsvPreviewRequestSchema,
+  CsvPreviewResultSchema,
   EventSchema,
   ImportAnswersSchema,
   ImportSettingsPatchSchema,
@@ -36,6 +38,24 @@ describe('import answers and upload options', () => {
     expect(ImportAnswersSchema.safeParse({ profileId: 'fr/example-bank' }).success).toBe(true)
     expect(ImportAnswersSchema.safeParse({ profileId: '../etc' }).success).toBe(false)
     expect(ImportUploadOptionsSchema.safeParse({ filename: 'x'.repeat(256) }).success).toBe(false)
+  })
+
+  it('a CSV preview request takes a valid profile and nothing else', () => {
+    const profile = {
+      version: 1,
+      hasHeader: true,
+      dateFormat: 'DD/MM/YYYY',
+      decimalSeparator: ',',
+      columns: { date: 'Date', description: ['Libellé'] },
+      amount: { kind: 'signed', column: 'Montant', expenses: 'negative' },
+    }
+    expect(CsvPreviewRequestSchema.safeParse({ profile }).success).toBe(true)
+    expect(CsvPreviewRequestSchema.safeParse({ profile, currency: 'EUR' }).success).toBe(true)
+    expect(CsvPreviewRequestSchema.safeParse({ profile, currency: 'eur' }).success).toBe(false)
+    expect(CsvPreviewRequestSchema.safeParse({ profile, answers: {} }).success).toBe(false)
+    expect(CsvPreviewRequestSchema.safeParse({ profile: { ...profile, dateFormat: 'nonsense' } }).success).toBe(false)
+    expect(CsvPreviewResultSchema.safeParse({ status: 'failed', error: { code: 'csv-header-not-found' } }).success).toBe(true)
+    expect(CsvPreviewResultSchema.safeParse({ status: 'imported' }).success).toBe(false)
   })
 
   it('import settings patches are strict and not empty', () => {

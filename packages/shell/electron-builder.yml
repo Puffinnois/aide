@@ -11,6 +11,9 @@ copyright: Copyright © Aide contributors. AGPL-3.0-or-later.
 # the updater's cache is %LOCALAPPDATA%\aide-updater. The data folder comes from productName.
 extraMetadata:
   name: aide
+  # The app user model id Windows files the app's notifications and taskbar entry under: the same
+  # as appId above, which the installer's shortcuts carry. The shell sets it at start (main.ts).
+  appUserModelId: com.yhabie.aide
 
 directories:
   # dist/ is the TypeScript output, so the packages go elsewhere (release/ is ignored by git).
@@ -83,6 +86,8 @@ nsis:
   # The uninstaller removes the program, its shortcuts and its registry entries, and keeps
   # %APPDATA%\Aide, the encrypted database included: deleting it is the user's call (§12.1).
   deleteAppDataOnUninstall: false
+  # Removes the updater's cache on a real uninstall, not on an update.
+  include: build-resources/installer.nsh
 
 # Linux and macOS packages come later (§12.1). This section only lets `npm run dist:dir` build an
 # unpacked Linux app for checking what is packed and running the self-test locally.

@@ -19,3 +19,11 @@ export const moneyKeys = {
   watch: () => ['money', 'watch'] as const,
   importSettings: () => ['money', 'import-settings'] as const,
 }
+
+/**
+ * The column check's previews. Outside "money" on purpose: an import or an event invalidates
+ * money keys, and a file's bytes read with one profile give the same preview whatever changed.
+ */
+export const previewKeys = {
+  csv: (source: string, request: unknown) => ['import-preview', source, request] as const,
+}

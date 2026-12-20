@@ -602,19 +602,27 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks and the
 
 **Verified on Windows** (2026-12-11, Windows 11, results in `docs/reference/windows-install-check.md`), with the update-test builds: install without admin rights, shortcuts and a per-user uninstall entry, first launch on the keychain path with an encrypted database, the window and tray behaviour, the watched folder, and an update from 0.1.1 to 0.1.2 found, downloaded, verified and installed on "Update and restart" with the data kept. On 2026-12-12 the owner checked by hand the tray menu and Quit, start at login, and an uninstall that keeps the data and import folders.
 
+**Added after the stage** (2026-12-20, from the list carried forward; in the release after 0.1.0)
+
+- **The column check follows the user's corrections.** `POST /v1/imports/preview` (the file's bytes again, the edited profile in the options header) and `POST /v1/watch/waiting/:id/preview` read a CSV with a profile and answer with the rows, the count and the totals, or with the reason the file cannot be read that way. They write nothing: no run, no profile, no transaction, no event. The dialog asks once the choices stop changing and falls back to "counted at import" when the request fails.
+- **A bank name** can be typed in the column check; it names the saved profile and, through it, the new account's default label.
+- **Profiles that already read the file** (a `needs-profile` result's suggestions) are offered above the columns by name; choosing one imports with it.
+- **The uninstaller removes the updater's cache** (`%LOCALAPPDATA%\aide-updater`) on a real uninstall and keeps it during an update.
+- **The app user model id** is set at start in the packaged Windows app, from the packed `package.json`, where the build writes the same id as the installer's shortcuts (needed for notifications, stage 5).
+- **Amounts are written with the minus sign** (U+2212) the screens draw.
+- Dependabot is told not to propose Hono 5 or a newer major of `@types/node`.
+
+None of these has been checked on Windows: the uninstall cleanup and the app user model id are exercised only by building the installer in CI.
+
 **Not verified**
 
 - SmartScreen and the installer's own pages; in the update, "What's new", quitting before installing, the feed stopped afterwards and an import during the update.
-- A release made from a version tag, and an update of the real Aide from GitHub.
+- An update of the real Aide from GitHub: it needs two published releases. The release workflow itself ran on 2026-12-20 for the tag `v0.1.0` and left a draft release with the installer, its blockmap and `latest.yml`; the draft is not published.
 - The Electron end-to-end tests on the development machine (no virtual display); they run in CI on Linux.
 - macOS and Linux packages (later, §12.1).
 
 **Carried forward**
 
-- No route previews an edited CSV profile, so totals after a column change are counted at import; the column check has no bank-name field and does not offer the core's profile suggestions.
-- The uninstaller leaves `%LOCALAPPDATA%\aide-updater`.
-- `app.setAppUserModelId` is not set (needed for notifications, stage 5).
 - The interface bundle is about 1.08 MB (322 kB gzipped); it loads from disk.
-- Negative amounts use the hyphen-minus `Intl` produces in English; the screens draw a true minus.
 - Programs started from a Claude desktop session on Windows run inside its MSIX container, with their AppData writes redirected; start an app under test from the Start menu.
 

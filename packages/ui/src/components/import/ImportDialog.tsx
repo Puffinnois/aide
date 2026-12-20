@@ -6,7 +6,7 @@ import { useFormat } from '../../lib/format'
 import { useSettings } from '../../lib/settings'
 import { useAccounts } from '../../lib/queries'
 import { useLabelledAccounts } from '../../lib/moneyData'
-import { resultTotals, showsCode, skippedRows, type ImportedResult, type ImportProblem, type ImportStep, type ProfileChoices } from '../../lib/importFlow'
+import { resultTotals, showsCode, skippedRows, type ImportedResult, type ImportProblem, type ImportSource, type ImportStep, type ProfileChoices } from '../../lib/importFlow'
 import { oneStop } from '../../i18n/moneyAlerts'
 import { Button } from '../ui/Button'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
@@ -19,7 +19,7 @@ export interface ImportFlow {
   /** The file's name, as a label. */
   name: string
   /** An upload carries the file's bytes, read once in the renderer. */
-  source: { kind: 'upload'; file: Blob } | { kind: 'waiting'; id: string }
+  source: ImportSource
   /** What the user answered so far; sent again with each later answer. */
   answers: ImportAnswers
   step: ImportStep
@@ -33,6 +33,8 @@ interface Props {
   nextName: string | null
   onClose: () => void
   onConfirmProfile: (profile: CsvProfile, choices: ProfileChoices) => void
+  /** Import with a saved or shipped profile the core suggested. */
+  onUseProfile: (profileId: string) => void
   onAnswer: (answers: ImportAnswers) => void
   onBack: () => void
   onAnother: () => void
@@ -41,7 +43,7 @@ interface Props {
 }
 
 /** The import dialog: one step at a time, each the core's answer about the file (design: Import.dc.html). */
-export function ImportDialog({ flow, nextName, onClose, onConfirmProfile, onAnswer, onBack, onAnother, onNext, onSeeMoney }: Props) {
+export function ImportDialog({ flow, nextName, onClose, onConfirmProfile, onUseProfile, onAnswer, onBack, onAnother, onNext, onSeeMoney }: Props) {
   const { t } = useTranslation()
   const accounts = useLabelledAccounts(useAccounts().data)
   const step = flow?.step
@@ -84,7 +86,16 @@ export function ImportDialog({ flow, nextName, onClose, onConfirmProfile, onAnsw
         </div>
       )}
       {flow && step?.kind === 'profile' && (
-        <ColumnCheck key={name} inference={step.inference} {...(step.choices && { choices: step.choices })} onConfirm={onConfirmProfile} onCancel={onClose} />
+        <ColumnCheck
+          key={name}
+          inference={step.inference}
+          source={flow.source}
+          suggestions={step.suggestions}
+          {...(step.choices && { choices: step.choices })}
+          onConfirm={onConfirmProfile}
+          onUseProfile={onUseProfile}
+          onCancel={onClose}
+        />
       )}
       {flow && step?.kind === 'input' && (
         <InputStep

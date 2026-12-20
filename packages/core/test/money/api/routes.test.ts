@@ -14,6 +14,7 @@ import {
   AlertSchema,
   BankProfileListSchema,
   BankProfileSchema,
+  CsvPreviewResultSchema,
   ErrorSchema,
   FOLDER_ERROR_CODES,
   EstimateResponseSchema,
@@ -35,6 +36,8 @@ import {
   TransactionPageSchema,
   TransactionSchema,
   WatchStatusSchema,
+  IMPORT_OPTIONS_HEADER,
+  type CsvProfile,
   type ImportResult,
 } from '@aide/shared'
 import { describe, expect, it } from 'vitest'
@@ -93,6 +96,7 @@ const ROUTE_CALLS: [string, string][] = [
   ['GET', ROUTES.transactions],
   ['PATCH', path(ROUTES.transaction, randomUUID())],
   ['POST', ROUTES.imports],
+  ['POST', ROUTES.importPreview],
   ['GET', ROUTES.imports],
   ['GET', path(ROUTES.importRun, randomUUID())],
   ['GET', ROUTES.bankProfiles],
@@ -112,6 +116,7 @@ const ROUTE_CALLS: [string, string][] = [
   ['GET', ROUTES.watch],
   ['POST', ROUTES.watchRetry],
   ['POST', path(ROUTES.watchWaitingImport, randomUUID())],
+  ['POST', path(ROUTES.watchWaitingPreview, randomUUID())],
 ]
 
 describe('every money route', () => {
@@ -171,11 +176,23 @@ describe('every money route', () => {
   })
 })
 
+/** How unknownCsv() files are written, as a user would set it in the column check. */
+const HAND_PROFILE: CsvProfile = {
+  version: 1,
+  delimiter: ';',
+  hasHeader: true,
+  dateFormat: 'DD/MM/YYYY',
+  decimalSeparator: ',',
+  columns: { date: 'Jour', description: ['Texte'] },
+  amount: { kind: 'signed', column: 'Valeur', expenses: 'negative' },
+}
+
 function validBody(route: string): unknown {
   if (route.endsWith('/balance')) return { date: '2026-12-01', amountMinor: 100 }
   if (route.endsWith('/merge')) return { mergedId: randomUUID() }
   if (route.endsWith('/detach')) return { key: 'x' }
   if (route.endsWith('/import')) return {}
+  if (route.endsWith('/preview')) return { profile: HAND_PROFILE }
   if (route.includes('/alerts/')) return { status: 'dismissed' }
   if (route.includes('/recurring/')) return { ignored: true }
   if (route.includes('/transactions/')) return { category: 'groceries' }
@@ -387,6 +404,79 @@ describe('upload', () => {
   })
 })
 
+describe('preview of an edited CSV profile', () => {
+  const rows = [
+    { date: '2026-11-02', label: 'CB BOULANGERIE FICTIVE', amount: '-4,20' },
+    { date: '2026-11-05', label: 'VIR EMPLOYEUR EXEMPLE', amount: '2150,00' },
+    { date: '2026-11-20', label: 'PRLV LOYER RESIDENCE', amount: '-750,00' },
+  ]
+  const previewCall = (core: ApiCore, bytes: Uint8Array, header?: string) =>
+    fetch(core.base + ROUTES.importPreview, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${core.token}`, 'Content-Type': 'application/octet-stream', ...(header === undefined ? {} : { [IMPORT_OPTIONS_HEADER]: header }) },
+      body: bytes,
+    })
+  const encoded = (request: unknown) => encodeURIComponent(JSON.stringify(request))
+
+  it('reads the uploaded bytes with the profile given, and writes nothing', async () => {
+    const core = await apiCore()
+    const file = unknownCsv(rows)
+    const read = await core.json(await previewCall(core, file, encoded({ profile: HAND_PROFILE })), 200, CsvPreviewResultSchema)
+    if (read.status !== 'preview') expect.fail(JSON.stringify(read))
+    expect(read.preview).toMatchObject({ header: ['Jour', 'Texte', 'Valeur'], currency: null, readableRows: 3, skippedRows: 0, inMinor: 215000, outMinor: -75420 })
+    expect(read.preview.rows[0]).toMatchObject({ line: 2, date: '2026-11-02', amountMinor: -420, description: 'CB BOULANGERIE FICTIVE' })
+
+    // An edit: money out written as positive numbers turns the totals round; a currency is shown.
+    const edited = { ...HAND_PROFILE, amount: { kind: 'signed', column: 'Valeur', expenses: 'positive' } }
+    const turned = await core.json(await previewCall(core, file, encoded({ profile: edited, currency: 'EUR' })), 200, CsvPreviewResultSchema)
+    expect(turned).toMatchObject({ status: 'preview', preview: { currency: 'EUR', readableRows: 3, inMinor: 75420, outMinor: -215000 } })
+
+    // Nothing written: no run, no profile, no account, no transaction.
+    expect((await core.get(ROUTES.imports, ImportRunPageSchema)).total).toBe(0)
+    expect((await core.get(`${ROUTES.bankProfiles}?origin=user`, BankProfileListSchema)).items).toEqual([])
+    expect((await core.get(ROUTES.accounts, AccountListSchema)).items).toEqual([])
+    expect((await core.get(ROUTES.transactions, TransactionPageSchema)).total).toBe(0)
+  })
+
+  it('answers a profile the file cannot be read with as a failed preview, not an error', async () => {
+    const core = await apiCore()
+    const file = unknownCsv(rows)
+    const missing = { ...HAND_PROFILE, columns: { date: 'Date', description: ['Texte'] } }
+    const read = await core.json(await previewCall(core, file, encoded({ profile: missing })), 200, CsvPreviewResultSchema)
+    expect(read).toMatchObject({ status: 'failed', error: { code: 'csv-header-not-found' } })
+    const ofx = await core.json(await previewCall(core, sixMonthsOfx(), encoded({ profile: HAND_PROFILE })), 200, CsvPreviewResultSchema)
+    expect(ofx).toMatchObject({ status: 'failed', error: { code: 'profile-not-applicable', detail: 'ofx' } })
+    expect((await core.get(ROUTES.imports, ImportRunPageSchema)).total).toBe(0)
+  })
+
+  it('refuses an invalid profile, a missing or malformed header and an empty body', async () => {
+    const core = await apiCore()
+    const file = unknownCsv(rows)
+    for (const header of [
+      undefined,
+      '',
+      '%E0%A4%A',
+      encoded({}),
+      encoded({ profile: { ...HAND_PROFILE, dateFormat: 'nonsense' } }),
+      encoded({ profile: { ...HAND_PROFILE, hasHeader: false } }),
+      encoded({ profile: HAND_PROFILE, answers: {} }),
+      encoded({ profile: HAND_PROFILE, currency: 'eur' }),
+    ]) {
+      expect(await errorCode(await previewCall(core, file, header), 400), String(header)).toBe('BAD_REQUEST')
+    }
+    expect(await errorCode(await previewCall(core, new Uint8Array(), encoded({ profile: HAND_PROFILE })), 400)).toBe('BAD_REQUEST')
+  })
+
+  it('takes a body as large as an upload', async () => {
+    const core = await apiCore()
+    const big = unknownCsv(Array.from({ length: 4000 }, (_, i) => ({ date: '2026-11-02', label: `CB COMMERCE FICTIF ${i}`, amount: '-1,00' })))
+    expect(big.length).toBeGreaterThan(64 * 1024)
+    const read = await core.json(await previewCall(core, big, encoded({ profile: HAND_PROFILE })), 200, CsvPreviewResultSchema)
+    expect(read).toMatchObject({ status: 'preview', preview: { readableRows: 4000, outMinor: -400000 } })
+    expect(read.status === 'preview' && read.preview.rows.length).toBe(10)
+  })
+})
+
 describe('bank profiles', () => {
   it('lists shipped profiles, gets one by its slash id, and protects it from deletion', async () => {
     const core = await apiCore()
@@ -561,6 +651,9 @@ describe('watch routes with watching disabled', () => {
     expect(await core.send('POST', ROUTES.watchRetry, undefined, WatchStatusSchema)).toMatchObject({ state: 'off' })
     expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingImport, randomUUID()), {}), 404)).toBe('NOT_FOUND')
     expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingImport, randomUUID()), { currency: 'eur' }), 400)).toBe('BAD_REQUEST')
+    expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingPreview, randomUUID()), { profile: HAND_PROFILE }), 404)).toBe('NOT_FOUND')
+    expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingPreview, randomUUID()), { profile: { ...HAND_PROFILE, version: 2 } }), 400)).toBe('BAD_REQUEST')
+    expect(await errorCode(await core.call('POST', path(ROUTES.watchWaitingPreview, 'not-a-uuid'), { profile: HAND_PROFILE }), 400)).toBe('BAD_REQUEST')
   })
 })
 

@@ -80,6 +80,7 @@ export function describeConfig(config, pkg) {
   const appName = meta.productName ?? meta.name ?? null
   return {
     appId: config.appId ?? null,
+    appUserModelId: meta.appUserModelId ?? null,
     productName,
     executableName: exe,
     installFolder: exe && `%LOCALAPPDATA%\\Programs\\${exe}`,

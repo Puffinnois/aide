@@ -13,6 +13,7 @@ import type {
   AccountList,
   AccountPatch,
   AlertList,
+  CsvPreviewRequest,
   ImportSettingsPatch,
   ManualBalance,
   MerchantPatch,
@@ -22,9 +23,10 @@ import type {
 } from '@aide/shared'
 import type { AlertParams, CoreClient, MerchantParams, Paging, RecurringParams, TransactionParams } from './core'
 import { useCore, useLiveData } from './coreContext'
-import { moneyKeys } from './queryKeys'
+import type { ImportSource } from './importFlow'
+import { moneyKeys, previewKeys } from './queryKeys'
 
-export { moneyKeys }
+export { moneyKeys, previewKeys }
 
 /** The client, for hooks that only run on live data (so a client exists). */
 function useClient(): { client: CoreClient | null; enabled: boolean } {
@@ -119,9 +121,50 @@ export function useMerchants(params: MerchantParams = {}) {
   })
 }
 
+/**
+ * Saved and shipped CSV profiles. Like the watched folder, the import flow needs them before the
+ * first account exists (to name the profiles a file looks like), so this runs whenever a core does.
+ */
 export function useBankProfiles() {
-  const { client, enabled } = useClient()
-  return useQuery({ queryKey: moneyKeys.bankProfiles(), queryFn: () => need(client).listBankProfiles(), enabled })
+  const { client, connection } = useCore()
+  return useQuery({
+    queryKey: moneyKeys.bankProfiles(),
+    queryFn: () => need(client).listBankProfiles(),
+    enabled: client !== null && connection.kind === 'connected',
+  })
+}
+
+// Each uploaded file's bytes get a number for the preview's query key: a Blob has no identity a
+// key can hold, and the same bytes are sent with every preview of one file.
+const blobKeys = new WeakMap<Blob, number>()
+let nextBlobKey = 0
+function sourceKey(source: ImportSource): string {
+  if (source.kind === 'waiting') return `waiting:${source.id}`
+  let n = blobKeys.get(source.file)
+  if (n === undefined) blobKeys.set(source.file, (n = ++nextBlobKey))
+  return `upload:${n}`
+}
+
+/**
+ * The core's reading of a file with the profile the column check is editing (null: nothing to
+ * read). Kept for the file's life, as the bytes do not change; the previous answer stays shown
+ * while the next is read, and a failure is not retried: the dialog falls back to its wording.
+ */
+export function useCsvPreview(source: ImportSource, request: CsvPreviewRequest | null) {
+  const { client, connection } = useCore()
+  return useQuery({
+    queryKey: previewKeys.csv(sourceKey(source), request),
+    queryFn: () => {
+      const c = need(client)
+      const body = request as CsvPreviewRequest
+      return source.kind === 'upload' ? c.previewImport(source.file, body) : c.previewWaiting(source.id, body)
+    },
+    enabled: client !== null && connection.kind === 'connected' && request !== null,
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    retry: false,
+    placeholderData: keepPreviousData,
+  })
 }
 
 /**

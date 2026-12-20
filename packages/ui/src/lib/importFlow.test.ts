@@ -3,17 +3,21 @@ import { CsvProfileSchema, ImportResultSchema, MAX_UPLOAD_BYTES, WatchStatusSche
 import { i18n } from '../i18n'
 import {
   arrivedAgo,
+  bankNameAnswer,
   checkFileBeforeUpload,
-  choicesChangeTotals,
+  choicesChangeReading,
   columnIndex,
   dateOrderQuestion,
   IMPORT_PROBLEMS,
   importProblem,
   initialChoices,
   mergeAnswers,
+  namedSuggestions,
+  previewWanted,
   profileFromChoices,
   resultTotals,
   roleOptions,
+  shownPreview,
   SKIP_REASONS,
   skippedRows,
   stepFromResult,
@@ -31,7 +35,8 @@ const watch = WatchStatusSchema.parse(importRecorded.watch)
 
 describe('steps', () => {
   it('follow the core’s answers', () => {
-    expect(stepFromResult(needsProfile).kind).toBe('profile')
+    expect(stepFromResult(needsProfile)).toMatchObject({ kind: 'profile', suggestions: [] })
+    expect(stepFromResult({ ...needsProfile, suggestions: ['fr/example-bank'] })).toMatchObject({ kind: 'profile', suggestions: ['fr/example-bank'] })
     const currency = stepFromResult(ImportResultSchema.parse(importRecorded.needsCurrency))
     expect(currency).toMatchObject({ kind: 'input', needs: ['currency'], format: 'csv' })
     const done = stepFromResult(ImportResultSchema.parse(importRecorded.imported))
@@ -87,8 +92,10 @@ describe('the column check', () => {
     expect(built.profile.amount).toEqual({ kind: 'debit-credit', debit: 'Débit', credit: 'Crédit' })
     expect(built.profile.encoding).toBe('windows-1252')
     expect(CsvProfileSchema.safeParse(built.profile).success).toBe(true)
-    expect(choicesChangeTotals(c, choices)).toBe(true)
-    expect(choicesChangeTotals(c, { ...c, dateFormat: 'MM/DD/YYYY' })).toBe(false)
+    expect(choicesChangeReading(c, choices)).toBe(true)
+    expect(choicesChangeReading(c, { ...c, dateFormat: 'MM/DD/YYYY' })).toBe(true)
+    expect(choicesChangeReading(c, { ...c, bankName: 'Banque Exemple' })).toBe(false)
+    expect(choicesChangeReading(c, { ...c })).toBe(false)
   })
 
   it('maps a single amount column with its sign, and names columns by position without a header', () => {
@@ -134,6 +141,71 @@ describe('the column check', () => {
     expect(swapDateOrder('YYYY-MM-DD')).toBeUndefined()
     const sure = { ...inference, fields: inference.fields.filter((f) => f.field !== 'dateFormat') }
     expect(dateOrderQuestion(sure, initialChoices(sure))).toBeNull()
+  })
+})
+
+describe('the column check’s preview', () => {
+  const initial = initialChoices(inference)
+  const proposal = inference.preview
+  const edited = { ...initial, decimalSeparator: '.' as const }
+  const fresh = { ...proposal, readableRows: 3, skippedRows: 9, inMinor: 1, outMinor: -2 }
+  const answer = { settled: true, data: { status: 'preview' as const, preview: fresh }, placeholder: false, error: false }
+
+  it('asks the core nothing while the choices are the proposal’s, and nothing for choices that make no profile', () => {
+    expect(previewWanted(inference, initial, initial)).toEqual({ kind: 'proposal' })
+    expect(previewWanted(inference, initial, { ...initial, bankName: 'Banque Exemple' })).toEqual({ kind: 'proposal' })
+    const wanted = previewWanted(inference, initial, edited)
+    expect(wanted.kind).toBe('edited')
+    if (wanted.kind === 'edited') expect(wanted.profile).toEqual({ ...inference.profile, decimalSeparator: '.' })
+    expect(previewWanted(inference, initial, { ...initial, roles: ['ignore', 'description', 'debit', 'credit', 'id'] })).toEqual({ kind: 'invalid' })
+  })
+
+  it('shows the core’s reading of the edited profile once it has it', () => {
+    const wanted = previewWanted(inference, initial, edited)
+    expect(shownPreview(proposal, { kind: 'proposal' }, answer)).toEqual({ preview: proposal, totals: 'known' })
+    expect(shownPreview(proposal, wanted, answer)).toEqual({ preview: fresh, totals: 'known' })
+  })
+
+  it('says it is counting while the choices settle or the core reads, keeping the last rows', () => {
+    const wanted = previewWanted(inference, initial, edited)
+    expect(shownPreview(proposal, wanted, { ...answer, settled: false })).toEqual({ preview: fresh, totals: 'counting' })
+    expect(shownPreview(proposal, wanted, { ...answer, placeholder: true })).toEqual({ preview: fresh, totals: 'counting' })
+    expect(shownPreview(proposal, wanted, { ...answer, data: undefined })).toEqual({ preview: proposal, totals: 'counting' })
+  })
+
+  it('falls back to counting at import when the core cannot be asked or the choices make no profile', () => {
+    const wanted = previewWanted(inference, initial, edited)
+    expect(shownPreview(proposal, wanted, { ...answer, error: true })).toEqual({ preview: proposal, totals: 'at-import' })
+    expect(shownPreview(proposal, { kind: 'invalid' }, answer)).toEqual({ preview: proposal, totals: 'at-import' })
+  })
+
+  it('says so when no row reads with the edited profile', () => {
+    const wanted = previewWanted(inference, initial, edited)
+    const failed = { ...answer, data: { status: 'failed' as const, error: { code: 'csv-no-valid-rows' } } }
+    expect(shownPreview(proposal, wanted, failed)).toEqual({ preview: proposal, totals: 'unreadable' })
+  })
+})
+
+describe('the bank’s name and the suggested profiles', () => {
+  it('sends a typed bank name as the profile’s name and institution, and nothing when empty', () => {
+    expect(bankNameAnswer('  Banque   Exemple ')).toEqual({ name: 'Banque Exemple', institution: 'Banque Exemple' })
+    expect(bankNameAnswer('   ')).toBeUndefined()
+    expect(bankNameAnswer(undefined)).toBeUndefined()
+    expect(bankNameAnswer('x'.repeat(130))?.name).toHaveLength(120)
+  })
+
+  it('names the suggestions it can, in the core’s order', () => {
+    const profiles = [
+      { id: 'fr/example-bank', name: 'Banque Exemple' },
+      { id: 'ca/sample-credit-union', name: 'Caisse Fictive' },
+    ]
+    expect(namedSuggestions(['ca/sample-credit-union', 'gone', 'fr/example-bank'], profiles)).toEqual([
+      { id: 'ca/sample-credit-union', name: 'Caisse Fictive' },
+      { id: 'fr/example-bank', name: 'Banque Exemple' },
+    ])
+    expect(namedSuggestions(['fr/example-bank'], undefined)).toEqual([])
+    const copy = { id: '6a1b2c3d-0000-4000-8000-000000000009', name: 'Banque Exemple' }
+    expect(namedSuggestions([copy.id, 'fr/example-bank'], [...profiles, copy])).toEqual([copy])
   })
 })
 

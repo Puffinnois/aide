@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { appendFile, rename, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import {
+  BankProfileListSchema,
+  CsvPreviewResultSchema,
   ImportResultSchema,
   ImportRunPageSchema,
   ImportSettingsSchema,
@@ -189,6 +191,34 @@ describe('the import folder', { timeout: TEST_MS }, () => {
     expect(await core.transactions()).toBe(2)
     expect(await errorStatus(core.call('POST', routePath(ROUTES.watchWaitingImport, { id: waiting.id }), {}))).toBe(404)
     events.ws.close()
+  })
+
+  it('previews a waiting CSV with an edited profile without importing, moving or recording anything', async () => {
+    const core = await watchedCore()
+    await waitFor('the folder', () => existsSync(core.folder))
+    writeFileSync(join(core.folder, 'export.csv'), unknownCsv(CSV_ROWS))
+    const waiting = await waitFor('the waiting file', async () => (await core.status()).waiting[0])
+    const proposal = (waiting.result as Extract<ImportResult, { status: 'needs-profile' }>).inference.profile
+    const before = await core.status()
+    const runsBefore = await core.runs()
+
+    const profile = { ...proposal, amount: { kind: 'signed' as const, column: 'Valeur', expenses: 'positive' as const } }
+    const preview = routePath(ROUTES.watchWaitingPreview, { id: waiting.id })
+    const read = await core.json(await core.call('POST', preview, { profile, currency: 'EUR' }), 200, CsvPreviewResultSchema)
+    expect(read).toMatchObject({ status: 'preview', preview: { currency: 'EUR', readableRows: 2, inMinor: 420, outMinor: -215000 } })
+
+    // Still waiting, in place, with the one needs-profile run the watcher wrote; nothing else.
+    expect(core.listing()).toEqual(['export.csv'])
+    expect(await core.status()).toEqual(before)
+    expect(await core.runs()).toEqual(runsBefore)
+    expect(await core.transactions()).toBe(0)
+    expect((await core.get(`${ROUTES.bankProfiles}?origin=user`, BankProfileListSchema)).items).toEqual([])
+
+    expect(await errorStatus(core.call('POST', preview, { profile: { ...profile, columns: {} } }))).toBe(400)
+    // The file changed since it was read: refused, and looked at again as a new file.
+    writeFileSync(join(core.folder, 'export.csv'), unknownCsv([...CSV_ROWS, { date: '2026-11-20', label: 'PRLV LOYER RESIDENCE', amount: '-750,00' }]))
+    expect(await errorStatus(core.call('POST', preview, { profile }))).toBe(409)
+    expect(await errorStatus(core.call('POST', preview, { profile }))).toBe(404)
   })
 
   it('imports a waiting file by itself when the same bytes are confirmed through an upload, and others of its layout too', async () => {

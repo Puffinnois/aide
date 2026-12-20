@@ -30,6 +30,12 @@ export function minorToDecimal(minor: number, currency: string): `${number}` {
   return `${negative ? '-' : ''}${whole}${fraction}` as `${number}`
 }
 
+/**
+ * Intl writes a negative amount with a hyphen-minus in English and French; the design draws the
+ * minus sign (U+2212), which is as wide as a plus and lines up in a column of figures.
+ */
+export const trueMinus = (formatted: string): string => formatted.replaceAll('-', '\u2212')
+
 /** Formatting bound to the chosen language and display currency, not the browser's. */
 export function useFormat() {
   const { t, i18n } = useTranslation()
@@ -54,7 +60,7 @@ export function useFormat() {
         })
         formats.set(key, f)
       }
-      return f.format(n)
+      return trueMinus(f.format(n))
     }
     /** An amount in minor units of any currency: "−CA$64.18", "1 150 €" with `round`. */
     const minor = (amountMinor: number, ccy: string, opts: MoneyOptions = {}) => {
@@ -72,7 +78,7 @@ export function useFormat() {
         })
         formats.set(key, f)
       }
-      return f.format(minorToDecimal(amountMinor, ccy))
+      return trueMinus(f.format(minorToDecimal(amountMinor, ccy)))
     }
     /** Axis ticks: "€3K", "3 k€". */
     const compact = (amountMinor: number, ccy: string) => {
@@ -82,7 +88,7 @@ export function useFormat() {
         f = new Intl.NumberFormat(locale, { style: 'currency', currency: ccy, notation: 'compact', maximumFractionDigits: 1 })
         formats.set(key, f)
       }
-      return f.format(minorToDecimal(amountMinor, ccy))
+      return trueMinus(f.format(minorToDecimal(amountMinor, ccy)))
     }
     const capitalise = (s: string) => s.charAt(0).toLocaleUpperCase(locale) + s.slice(1)
 
