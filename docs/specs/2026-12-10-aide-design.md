@@ -614,10 +614,12 @@ Completed 2026-12-11. The stage plan, with each task's acceptance checks and the
 
 None of these has been checked on Windows: the uninstall cleanup and the app user model id are exercised only by building the installer in CI.
 
+**Verified with the real releases** (2026-12-20, results in `docs/reference/windows-install-check.md`): the tags `v0.1.0` and `v0.1.1` each ran the release workflow and were published. Aide 0.1.0, installed from the release page through the installer's own pages without admin rights, found 0.1.1 on GitHub at its next launch, downloaded only the changed blocks (1.8 MB of 121 MB), verified it, installed it and reopened at 0.1.1 with its data. The install began nineteen seconds after the download through the explicit "Update and restart" path, which the checking session did not press; whether the owner did is to be confirmed.
+
 **Not verified**
 
-- SmartScreen and the installer's own pages; in the update, "What's new", quitting before installing, the feed stopped afterwards and an import during the update.
-- An update of the real Aide from GitHub: it needs two published releases. The release workflow itself ran on 2026-12-20 for the tag `v0.1.0` and left a draft release with the installer, its blockmap and `latest.yml`; the draft is not published.
+- In the update: "What's new", the feed stopped afterwards and an import during the update.
+- SmartScreen as a new user sees it, quitting from the tray before installing, and the uninstall of 0.1.1 with its cleanup of the updater's cache.
 - The Electron end-to-end tests on the development machine (no virtual display); they run in CI on Linux.
 - macOS and Linux packages (later, §12.1).
 
