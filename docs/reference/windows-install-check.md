@@ -116,3 +116,15 @@ Windows 11 Home, build 26300, x64. Update-test builds 0.1.1 and 0.1.2 from the *
 | 10 | Left to the owner (see below): an uninstall started from the session would act on the virtualised registry. |
 
 Not checked: SmartScreen; the tray menu, Quit and start at login; uninstalling; the install pages. To finish by hand: open the tray menu (Open Aide, Status, Start at login, Update and restart when ready, Quit); tick Start at login, sign out and in; uninstall **Aide Update Test** from Settings > Apps > Installed apps and check that `%APPDATA%\Aide Update Test` and `%USERPROFILE%\Aide Update Test` remain. Then delete by hand: `%APPDATA%\Aide Update Test`, `%USERPROFILE%\Aide Update Test`, `%LOCALAPPDATA%\aide-update-test-updater`, `C:\aide-test`, and the virtualised copies `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Aide Update Test` and `...\LocalCache\Local\aide-update-test-updater`.
+
+### Run on 2026-12-12
+
+Same machine and update-test builds as the run of 2026-12-11. Run by the owner by hand, the app started from the Start menu, to finish the steps that run left.
+
+| Step | Result |
+|---|---|
+| 5 | Pass. The tray menu shows its items; **Open Aide** brings the window back; **Quit** closes the app. |
+| 6 | Pass. Start at login ticked, signed out and in: Aide started in the tray. Unticked afterwards. |
+| 10 | Pass. **Aide Update Test** uninstalled from Settings > Apps > Installed apps; its data and import folders were still there afterwards. The test builds' leftover folders (data, import, updater cache, `C:\aide-test` and the virtualised copies) were then deleted by hand. |
+
+Still not checked: SmartScreen; the install pages; in step 9, **What's new** (9.6), Quit before installing (9.7), the feed stopped afterwards (9.9) and an import during the update (9.10).
