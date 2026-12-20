@@ -14,14 +14,14 @@
   },
   "dependencies": {
     "@aide/shared": "*",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@hono/node-ws": "^1.1.0",
     "@node-rs/argon2": "^2.0.2",
     "better-sqlite3-multiple-ciphers": "^13.2.0",
-    "hono": "^4.13.23",
+    "hono": "^4.13.27",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "electron": "^45.7.0"
+    "electron": "^45.8.1"
   }
 }
