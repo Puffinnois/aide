@@ -1,7 +1,7 @@
 {
   "name": "@aide/shell",
   "productName": "Aide",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A personal secretary that runs on your own computer",
   "author": "Aide contributors",
   "private": true,
