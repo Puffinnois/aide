@@ -7,6 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../lib/store'
 import { useFormat, type Format } from '../lib/format'
 import { alertText } from '../i18n/alerts'
+import { useMailSummary } from '../lib/mailData'
+import { senderName, subjectOf } from '../lib/mailModel'
+import type { MailOverview } from '@aide/shared'
 
 interface Msg {
   role: 'user' | 'assistant'
@@ -18,6 +21,7 @@ interface Msg {
 // assistant message as it streams.
 export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const store = useStore()
+  const mail = useMailSummary()
   const { t } = useTranslation()
   const format = useFormat()
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -28,7 +32,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [msgs])
 
-  const reply = () => localSummary(store, t, format)
+  const reply = () => localSummary(store, mail, t, format)
 
   function ask(text: string) {
     const q = text.trim()
@@ -99,7 +103,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
 }
 
 /** A plain briefing built from the dashboard data. */
-function localSummary(s: ReturnType<typeof useStore>, t: TFunction, format: Format): string {
+function localSummary(s: ReturnType<typeof useStore>, mail: MailOverview | undefined, t: TFunction, format: Format): string {
   const lines: string[] = []
   if (s.alerts.length) {
     lines.push(t('assistant.summary.intro'))
@@ -108,9 +112,9 @@ function localSummary(s: ReturnType<typeof useStore>, t: TFunction, format: Form
       lines.push(`• ${title}. ${detail}`)
     }
   } else lines.push(t('assistant.summary.calm'))
-  const open = s.important.filter((e) => !s.handled.includes(e.id))
-  if (open.length) {
-    lines.push('', t('assistant.summary.emails', { count: open.length, subject: open[0].subject, from: open[0].from }))
+  const newest = mail?.latestImportant[0]
+  if (mail && newest) {
+    lines.push('', t('assistant.summary.emails', { count: mail.toRead.important, subject: subjectOf(t, newest.subject), from: senderName(t, newest.from) }))
   }
   lines.push('', t('assistant.summary.footer'))
   return lines.join('\n')

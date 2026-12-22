@@ -4,7 +4,7 @@ import electron = require('electron')
 
 const { contextBridge, ipcRenderer } = electron
 
-// Also spelled out in main-window.ts, import-folder.ts and updates.ts, which this file cannot import.
+// Also spelled out in main-window.ts, import-folder.ts, updates.ts and mail-sign-in.ts, which this file cannot import.
 const info = ipcRenderer.sendSync('aide:bridge') as AideBridgeInfo | null
 if (info) {
   const bridge: AideBridge = {
@@ -22,6 +22,8 @@ if (info) {
     },
     // No argument: the shell installs the update it downloaded and checked, nothing the page names.
     installUpdate: () => ipcRenderer.invoke('aide:install-update') as Promise<boolean>,
+    // An id, never an address: the shell asks the core for the page and checks it.
+    openMailSignIn: (signInId: string) => ipcRenderer.invoke('aide:open-mail-sign-in', signInId) as Promise<boolean>,
   }
   contextBridge.exposeInMainWorld('aide', bridge)
 }

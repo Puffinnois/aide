@@ -2,42 +2,28 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildAlerts, buildForecast, detectRecurring, monthlyBudget } from './finance'
 import { SAMPLE_BALANCE, sampleTransactions } from './sampleBank'
-import { DEFAULT_RULES, isImportant, sampleEmails } from './sampleMail'
 import { inDays } from './dates'
 import { useSettings } from './settings'
 import { toMajor } from './format'
-import { StoreContext, type ReminderInput, type Saved, type Store } from './store'
+import { readSaved, StoreContext, type ReminderInput, type Saved, type Store } from './store'
 
 const KEY = 'aide.v1'
 
 const initial: Saved = {
-  rules: DEFAULT_RULES,
   reminders: [
     { id: 'r-seed-1', title: 'Renew passport (expires in March)', due: inDays(12), done: false },
     { id: 'r-seed-2', title: 'Book train tickets for the holidays', due: inDays(2), done: false },
   ],
   dismissed: [],
-  handled: [],
 }
 
 function load(): Saved {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const saved: Partial<Saved> = JSON.parse(raw)
-      return {
-        rules: saved.rules ?? initial.rules,
-        reminders: saved.reminders ?? initial.reminders,
-        dismissed: saved.dismissed ?? initial.dismissed,
-        handled: saved.handled ?? initial.handled,
-      }
-    }
+    return readSaved(localStorage.getItem(KEY), initial)
   } catch {
-    // unreadable storage: fall through to defaults
+    return initial // storage unavailable
   }
-  return initial
 }
-
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Saved>(load)
@@ -53,7 +39,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [s])
 
   const txns = useMemo(() => sampleTransactions(), [])
-  const emails = useMemo(() => sampleEmails(), [])
   const balance = SAMPLE_BALANCE
   const recurring = useMemo(() => detectRecurring(txns), [txns])
   const forecast = useMemo(() => buildForecast(txns, recurring, balance), [txns, recurring, balance])
@@ -63,10 +48,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
   const alerts = useMemo(() => allAlerts.filter((a) => !s.dismissed.includes(a.id)), [allAlerts, s.dismissed])
   const budget = useMemo(() => monthlyBudget(txns, recurring), [txns, recurring])
-  const important = useMemo(
-    () => emails.filter((e) => isImportant(e, s.rules)).sort((a, b) => a.hoursAgo - b.hoursAgo),
-    [emails, s.rules],
-  )
 
   const store = useMemo<Store>(() => {
     const addReminderOn = (r: ReminderInput, due: string) =>
@@ -84,8 +65,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       alerts,
       allAlerts,
       budget,
-      emails,
-      important,
       addReminderOn,
       addReminder: (r, dueInDays) => addReminderOn(r, inDays(dueInDays)),
       toggleReminder: (id) =>
@@ -93,14 +72,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeReminder: (id) => setS((p) => ({ ...p, reminders: p.reminders.filter((r) => r.id !== id) })),
       dismissAlert: (id) => setS((p) => ({ ...p, dismissed: [...p.dismissed, id] })),
       restoreAlert: (id) => setS((p) => ({ ...p, dismissed: p.dismissed.filter((d) => d !== id) })),
-      markHandled: (id) =>
-        setS((p) => ({
-          ...p,
-          handled: p.handled.includes(id) ? p.handled.filter((h) => h !== id) : [...p.handled, id],
-        })),
-      setRules: (fn) => setS((p) => ({ ...p, rules: fn(p.rules) })),
     }
-  }, [s, buffer, txns, balance, recurring, forecast, alerts, allAlerts, budget, emails, important])
+  }, [s, buffer, txns, balance, recurring, forecast, alerts, allAlerts, budget])
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

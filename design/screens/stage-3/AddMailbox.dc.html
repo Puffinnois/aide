@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add and remove a mailbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--side:#0f0f11;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--good:#0ca30c;--shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -18px rgba(0,0,0,.8)}
+.t-light{--bg:#f6f6f3;--side:#f0efeb;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--good:#007800;--shadow:0 1px 2px rgba(11,11,11,.04),0 10px 28px -20px rgba(11,11,11,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn-s{min-height:30px;padding:0 10px;font-size:13px}
+.pill{font:650 11.5px Inter;letter-spacing:.04em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.nav{color:var(--text-2);text-decoration:none;padding:9px 10px;border-radius:10px;display:flex;justify-content:space-between}
+.mr{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.av{flex:0 0 34px;height:34px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;font:650 12.5px Inter;color:var(--text-2)}
+.gh{margin:0;padding:10px 16px;font:650 11.5px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--line);background:var(--panel-2)}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld{display:flex;flex-direction:column;gap:5px;font:600 13px Inter;color:var(--text-2)}
+.fld input,.fld select{font:400 14.5px Inter;min-height:38px;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg);color:var(--text);padding:0 12px;box-sizing:border-box;width:100%}
+.sw{flex:0 0 36px;height:20px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel-2);padding:2px;box-sizing:border-box;cursor:pointer;display:flex}
+.sw[aria-checked=true]{background:var(--accent);border-color:var(--accent);justify-content:flex-end}
+.sw span{width:14px;height:14px;border-radius:50%;background:var(--text)}
+.sw[aria-checked=true] span{background:var(--accent-ink)}
+.ch{margin:0 0 6px;font:600 13px Inter;color:var(--muted)}
+.sk{background:var(--panel-2);border-radius:6px;height:12px}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; display: flex; flex-wrap: wrap; min-height: 100vh">
+    <nav aria-label="Main" style="flex: 0 0 236px; background: var(--side); border-right: 1px solid var(--line); padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+      <span style="width: 28px; height: 28px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700">A</span>
+      <span style="font-weight: 650; font-size: 15px">Aide</span>
+    </div>
+    <a href="Today.dc.html" class="nav">Today</a>
+    <a href="Main.dc.html" class="nav">Inbox <span class="pill" style="background: var(--accent); color: var(--accent-ink)" aria-label="3 important emails">3</span></a>
+    <a href="#" class="nav">Money</a>
+    <a href="#" class="nav">Reminders <span style="color: var(--muted); font-size: 12.5px">sample</span></a>
+    <a href="Mailboxes.dc.html" aria-current="page" style="color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); font-weight: 600" class="nav">Settings</a>
+    <div style="flex-grow: 1"></div>
+    <button class="btn btn-g" style="justify-content: space-between; width: 100%; border: 1px solid var(--line)">Search or act <kbd style="font: 500 11.5px Inter; color: var(--muted)">Ctrl K</kbd></button>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 36px; box-sizing: border-box">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+      <header style="max-width: 62ch">
+        <h1 style="margin: 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Settings</h1>
+        <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2)">Adding and removing a mailbox. Each panel below is one step of the same dialog, shown side by side.</p>
+      </header>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start">
+        <section class="card" role="group" aria-labelledby="d1" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Step 1</p>
+          <h2 id="d1" style="margin: 0; font: 600 18px/1.3 Inter">Add a mailbox</h2>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">Where is this mailbox? Aide will only read it.</p>
+          <button class="btn" style="justify-content: space-between; min-height: 48px">Outlook, Hotmail, Live <span style="color: var(--muted); font-weight: 400">Sign in with Microsoft</span></button>
+          <button class="btn" style="justify-content: space-between; min-height: 48px; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent)" aria-pressed="true">Gmail <span style="color: var(--muted); font-weight: 400">App password</span></button>
+          <button class="btn" style="justify-content: space-between; min-height: 48px">Fastmail <span style="color: var(--muted); font-weight: 400">App password</span></button>
+          <button class="btn" style="justify-content: space-between; min-height: 48px">iCloud Mail <span style="color: var(--muted); font-weight: 400">App password</span></button>
+          <button class="btn" style="justify-content: space-between; min-height: 48px">Another provider <span style="color: var(--muted); font-weight: 400">Server and password</span></button>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Cancel</button><button class="btn btn-p">Continue</button></div>
+        </section>
+
+        <section class="card" role="group" aria-labelledby="d2" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Step 2, Gmail</p>
+          <h2 id="d2" style="margin: 0; font: 600 18px/1.3 Inter">Sign in to Gmail</h2>
+          <label class="fld">Email address<input type="email" value="camille.roux@gmail.example"></label>
+          <label class="fld">App password<input type="password" value="abcdabcdabcdabcd" aria-describedby="e2" style="border-color: var(--critical)"></label>
+          <p id="e2" role="alert" style="margin: 0; font-size: 13.5px; color: var(--critical)">Google refused this password. Gmail needs an app password here, not the password you use on the web.</p>
+          <div style="background: var(--panel-2); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: var(--text-2)">
+            <strong style="color: var(--text)">How to get an app password</strong>
+            <ol style="margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+              <li>In your Google account, turn on 2-Step Verification.</li>
+              <li>Open "App passwords" and create one named Aide.</li>
+              <li>Paste the 16 letters here. You can revoke it at any time from the same page.</li>
+            </ol>
+            <a href="#" style="display: inline-block; margin-top: 8px">Open myaccount.google.com in your browser</a>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Back</button><button class="btn btn-p">Test and add</button></div>
+        </section>
+
+        <section class="card" role="group" aria-labelledby="d3" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Step 2, Outlook</p>
+          <h2 id="d3" style="margin: 0; font: 600 18px/1.3 Inter">Finish signing in in your browser</h2>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">Aide opened Microsoft's sign-in page. Sign in there and allow Aide to read your mail. Aide never sees your password.</p>
+          <div style="background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px; align-items: center"><div class="sk" style="flex: 0 0 18px; height: 18px; border-radius: 50%; border: 2px solid var(--accent); background: transparent; box-sizing: border-box"></div><span style="font-size: 13.5px">Waiting for login.microsoftonline.com</span></div>
+          <p style="margin: 0; font-size: 12.5px; color: var(--muted)">Microsoft will ask for two permissions: read your mail, and stay signed in.</p>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Cancel</button><button class="btn">Open the page again</button></div>
+          <div style="border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--text-2)">
+            <strong style="color: var(--text)">If it does not work</strong>
+            <span>"You closed the page before finishing. Nothing was added."</span>
+            <span>"IMAP is switched off for this account. Turn it on in Outlook's settings, under Forwarding and IMAP, then try again."</span>
+          </div>
+        </section>
+
+        <section class="card" role="group" aria-labelledby="d4" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Step 2, another provider</p>
+          <h2 id="d4" style="margin: 0; font: 600 18px/1.3 Inter">Server and password</h2>
+          <label class="fld">Email address<input type="email" value="camille@atelier-nord.example"></label>
+          <div style="display: flex; gap: 10px"><label class="fld" style="flex: 3">IMAP server<input type="text" value="mail.atelier-nord.example"></label><label class="fld" style="flex: 1">Port<input type="text" value="993"></label></div>
+          <label class="fld">Security<select><option>TLS (recommended)</option><option>STARTTLS</option></select></label>
+          <label class="fld">Password or app password<input type="password" value="abcdabcdabcd"></label>
+          <p style="margin: 0; font-size: 12.5px; color: var(--muted)">Aide refuses a server that offers no encryption or whose certificate cannot be verified.</p>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Back</button><button class="btn btn-p">Test and add</button></div>
+        </section>
+
+        <section class="card" role="group" aria-labelledby="d5" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Added</p>
+          <h2 id="d5" style="margin: 0; font: 600 18px/1.3 Inter">camille.roux@gmail.example is connected</h2>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">Aide is reading the last 30 days, newest first. The first emails are already in your Inbox; the rest follow in the background.</p>
+          <div role="progressbar" aria-valuenow="5" aria-valuemin="0" aria-valuemax="100" aria-label="First sync" style="height: 6px; border-radius: 999px; background: var(--panel-2)"><div style="width: 5%; height: 100%; border-radius: 999px; background: var(--accent)"></div></div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Add another</button><a href="Empty.dc.html" class="btn btn-p">Go to Inbox</a></div>
+        </section>
+
+        <section class="card" role="alertdialog" aria-labelledby="d6" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+          <p class="ch" style="margin: 0">Remove, with confirmation</p>
+          <h2 id="d6" style="margin: 0; font: 600 18px/1.3 Inter">Remove camille.roux@gmail.example?</h2>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">Aide deletes the 870 emails it keeps from this mailbox and forgets its app password. This cannot be undone here, but nothing changes in the mailbox itself, and you can add it again.</p>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">Your sender rules and the transactions imported from its statements stay.</p>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px"><button class="btn btn-g">Keep it</button><button class="btn" style="background: var(--critical-soft); color: var(--critical); border-color: var(--critical)">Remove mailbox</button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

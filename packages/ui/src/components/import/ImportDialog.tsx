@@ -111,7 +111,15 @@ export function ImportDialog({ flow, nextName, onClose, onConfirmProfile, onUseP
         />
       )}
       {flow && step?.kind === 'done' && (
-        <DoneStep result={step.result} accounts={accounts?.items ?? []} nextName={nextName} onAnother={onAnother} onNext={onNext} onSeeMoney={onSeeMoney} />
+        <DoneStep
+          result={step.result}
+          accounts={accounts?.items ?? []}
+          nextName={nextName}
+          onBackToEmail={flow.source.kind === 'email' ? onClose : null}
+          onAnother={onAnother}
+          onNext={onNext}
+          onSeeMoney={onSeeMoney}
+        />
       )}
       {flow && step?.kind === 'failed' && (
         <FailedStep
@@ -309,6 +317,7 @@ function DoneStep({
   result,
   accounts,
   nextName,
+  onBackToEmail,
   onAnother,
   onNext,
   onSeeMoney,
@@ -316,6 +325,8 @@ function DoneStep({
   result: ImportedResult
   accounts: AccountSummary[]
   nextName: string | null
+  /** The file came from an email: there is no other file to choose. */
+  onBackToEmail: (() => void) | null
   onAnother: () => void
   onNext: () => void
   onSeeMoney: () => void
@@ -358,6 +369,8 @@ function DoneStep({
       <div className="ui-dialog-actions">
         {nextName ? (
           <Button onPress={onNext}>{t('import.done.next', { name: nextName })}</Button>
+        ) : onBackToEmail ? (
+          <Button onPress={onBackToEmail}>{t('import.done.backToEmail')}</Button>
         ) : (
           <Button onPress={onAnother}>{t('import.done.importAnother')}</Button>
         )}

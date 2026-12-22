@@ -165,6 +165,21 @@ export class MoneyQueries {
       .all(accountId) as string[]
   }
 
+  /** The merchants of the transactions an import added. */
+  merchantsOfRun(importRunId: string): string[] {
+    return this.db
+      .prepare('SELECT DISTINCT merchant_id FROM transactions WHERE import_run_id = ? AND merchant_id IS NOT NULL ORDER BY merchant_id')
+      .pluck()
+      .all(importRunId) as string[]
+  }
+
+  /** The first and last dates of the transactions an import added; nulls when it added none. */
+  datesOfRun(importRunId: string): { firstDate: string | null; lastDate: string | null } {
+    return this.db
+      .prepare('SELECT min(date) AS firstDate, max(date) AS lastDate FROM transactions WHERE import_run_id = ?')
+      .get(importRunId) as { firstDate: string | null; lastDate: string | null }
+  }
+
   /** The id of the latest run with this status for these exact bytes. */
   latestRunIdByHash(fileHash: string, status: 'needs-profile' | 'succeeded' | 'failed'): string | undefined {
     return this.db

@@ -35,6 +35,8 @@ function optionsFromEnv(env: NodeJS.ProcessEnv): CoreOptions {
     ...(env.AIDE_DOWNLOADS_DIR !== undefined && { downloadsFolder: env.AIDE_DOWNLOADS_DIR }),
     // The daily exchange-rate fetch (spec §7.8), unless switched off for a test run.
     fetch: env.AIDE_RATES === 'off' ? null : (url, init) => fetch(url, init),
+    // The Outlook sign-in (spec §8.1): only a mailbox added with it makes a request.
+    microsoftFetch: (url, init) => fetch(url, init),
   }
 }
 

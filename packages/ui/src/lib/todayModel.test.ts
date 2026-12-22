@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { AlertListSchema, RecurringListSchema, type Recurring } from '@aide/shared'
-import { attentionAlerts, comingUp, openAlertCount } from './todayModel'
+import type { EmailSummary, MailboxStatus } from '@aide/shared'
+import { i18n } from '../i18n'
+import { attentionAlerts, comingUp, mailboxRow, mailBrief, mailRow, openAlertCount } from './todayModel'
 import type { Reminder } from './types'
 import * as rec from './testdata/recorded'
 
@@ -64,5 +66,55 @@ describe('attention list', () => {
     const order = { critical: 0, warning: 1, info: 2 }
     expect(list.map((a) => order[a.severity])).toEqual([...list.map((a) => order[a.severity])].sort())
     expect(attentionAlerts(alerts, 1).length).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('Today’s mail', () => {
+  const t = i18n.t
+  const NOW = new Date(2026, 11, 21, 14, 0).getTime()
+  const box = (status: MailboxStatus, provider: 'fastmail' | 'other' | 'outlook' = 'fastmail') => ({
+    id: 'm', address: 'c.roux@fastmail.example', provider, signInMode: provider === 'outlook' ? ('oauth' as const) : ('password' as const), status,
+  })
+  const lastSyncedAt = new Date(2026, 11, 19, 10).toISOString()
+  const refused = box({ state: 'sign-in-needed', lastSyncedAt, error: 'wrong-password' })
+  const away = box({ state: 'cannot-connect', lastSyncedAt: null, error: 'unreachable', retryAt: null })
+  const imap = box({ state: 'sign-in-needed', lastSyncedAt, error: 'imap-disabled' })
+  // The sentence reads names and states only.
+  const brief = (important: number, needs: ReturnType<typeof box>[], dataMode: 'live' | 'sample' = 'live') =>
+    mailBrief(t, { dataMode, toRead: { important, unsorted: 9 }, needAttention: needs as unknown as Parameters<typeof mailBrief>[1]['needAttention'] })
+
+  it('says in one sentence what waits and which mailbox needs the user', async () => {
+    await i18n.changeLanguage('en')
+    expect(brief(3, [refused])).toBe('3 emails from senders you always show are waiting, and one mailbox needs you to sign in again.')
+    expect(brief(1, [])).toBe('1 email from senders you always show is waiting.')
+    expect(brief(0, [away])).toBe('One mailbox cannot be reached.')
+    expect(brief(0, [away, refused])).toBe('2 mailboxes need your attention.')
+    expect(brief(0, [imap])).toBe('One mailbox needs your attention.')
+    expect(brief(0, [])).toBeNull()
+    expect(brief(3, [], 'sample')).toContain('sample data')
+    await i18n.changeLanguage('fr')
+    expect(brief(0, [refused])).toBe('Une boîte demande que vous vous reconnectiez.')
+  })
+
+  it('asks for what each mailbox needs', async () => {
+    await i18n.changeLanguage('en')
+    expect(mailboxRow(t, refused, 'en')).toEqual({ id: 'm', title: 'c.roux@fastmail.example needs a new app password', detail: 'Nothing new from this mailbox since Dec 19', signIn: true })
+    expect(mailboxRow(t, box(refused.status, 'outlook'), 'en')).toMatchObject({ title: expect.stringContaining('sign in again'), signIn: true })
+    expect(mailboxRow(t, box(refused.status, 'other'), 'en').title).toContain('its password again')
+    expect(mailboxRow(t, away, 'en')).toMatchObject({ title: 'c.roux@fastmail.example cannot be reached', detail: 'Nothing has arrived from this mailbox yet', signIn: false })
+    expect(mailboxRow(t, imap, 'en')).toMatchObject({ title: expect.stringContaining('IMAP'), signIn: false })
+  })
+
+  it('lists an email with its reason, or its imported statement', async () => {
+    await i18n.changeLanguage('en')
+    const email: EmailSummary = {
+      id: 'e', mailboxId: 'm', from: { name: 'Claire Lemaire', address: 'claire@cabinet.example' }, subject: 'Two documents', receivedAt: new Date(2026, 11, 21, 9, 12).toISOString(),
+      snippet: '', attachments: [], triage: { stage: 1, group: 'important', reason: 'sender-always-show', category: null }, status: 'open',
+    }
+    expect(mailRow(t, email, NOW, 'en', false)).toEqual({ title: 'Claire Lemaire: Two documents', detail: 'Today at 09:12 · a sender you always show' })
+    expect(mailRow(t, email, NOW, 'en', true).detail).toContain('sample data')
+    const imported: EmailSummary = { ...email, attachments: [{ index: 0, name: 'r.csv', type: 'text/csv', size: 1, statement: { state: 'imported', importRunId: null, error: null, newCount: 38 } }] }
+    expect(mailRow(t, imported, NOW, 'en', false).detail).toBe('Today at 09:12 · statement imported, 38 transactions')
+    expect(mailRow(t, { ...email, triage: { stage: 1, group: 'important', reason: 'sender-bank', category: null } }, NOW, 'en', false).detail).toContain('marked as a bank')
   })
 })

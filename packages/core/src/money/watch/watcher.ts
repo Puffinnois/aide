@@ -68,6 +68,8 @@ export interface WatcherDeps {
   importFile(bytes: Uint8Array, input: ImportInput): ImportResult
   /** These bytes were imported before into an account that still exists. */
   alreadyImported(fileHash: string): boolean
+  /** The user undid an import of these bytes. The second folder, whose files stay, must not bring it back. */
+  wasUndone?(fileHash: string): boolean
   /**
    * These bytes already wait for a profile (a needs-profile run) and no profile was saved since:
    * the answer again, without writing another run. A restart lists such a file as waiting again.
@@ -208,7 +210,7 @@ export class FolderWatcher {
 
   /**
    * Looks at the waiting files again. `imported`: only those whose bytes were since imported
-   * through an upload (they are then moved or remembered). `profiles`: also imports again the
+   * some other way (they are then moved or remembered). `profiles`: also imports again the
    * files that needed a profile, now that one was saved. `all`: every waiting file is imported again.
    */
   retryWaiting(reason: 'imported' | 'profiles' | 'all'): Promise<void> {
@@ -527,7 +529,7 @@ export class FolderWatcher {
     const bytes = await this.read(f, name, st, this.maxBytes)
     if (bytes === undefined || f.closed || this.stopped) return
     const hash = sha256(bytes)
-    if (f.role === 'extra' && this.deps.alreadyImported(hash)) return this.settle(f, name, st)
+    if (f.role === 'extra' && (this.deps.alreadyImported(hash) || this.deps.wasUndone?.(hash) === true)) return this.settle(f, name, st)
     const pending = this.deps.stillNeedsProfile(bytes, hash)
     if (pending !== undefined) {
       this.wait(f, name, st, hash, pending, randomUUID())

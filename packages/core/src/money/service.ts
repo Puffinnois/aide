@@ -33,6 +33,7 @@ import {
   type CsvPreviewResult,
   type ImportAnswers,
   type ImportResult,
+  type ImportRun,
   type ImportSummary,
   type MerchantPatch,
   type MerchantSummary,
@@ -68,15 +69,15 @@ export interface MoneyServiceDeps {
 }
 
 export interface ImportInput {
-  source: 'upload' | 'watched-folder'
+  source: 'upload' | 'watched-folder' | 'email'
   /** A label for the history; never used as a path. */
   filename?: string
   answers?: ImportAnswers
 }
 
 /**
- * Why waiting files in the watched folder may now import: a profile was saved (a needs-profile
- * file may now match one), or a file was imported through an upload (it may be one of them).
+ * Why waiting files, in the watched folder or in an email, may now import: a profile was saved (a
+ * needs-profile file may now match one), or a file was imported some other way (it may be one of them).
  */
 export type ResolveReason = 'profiles' | 'imported'
 
@@ -93,6 +94,7 @@ export class MoneyService {
   private readonly alertService: AlertService
   private readonly analyses = new Map<string, AccountAnalysis>()
   private readonly resolveListeners = new Set<(reason: ResolveReason) => void>()
+  private readonly undoListeners = new Set<(importRunId: string) => void>()
 
   constructor(
     readonly db: Db,
@@ -105,10 +107,16 @@ export class MoneyService {
     this.alertService = new AlertService(db, this.stores)
   }
 
-  /** The watched folder listens here to retry its waiting files. Returns an unsubscribe function. */
+  /** The watched folder and the mail listen here to retry their waiting files. Returns an unsubscribe function. */
   onResolvable(listener: (reason: ResolveReason) => void): () => void {
     this.resolveListeners.add(listener)
     return () => this.resolveListeners.delete(listener)
+  }
+
+  /** The mail listens here: the email an undone import came from offers its statement again. */
+  onImportUndone(listener: (importRunId: string) => void): () => void {
+    this.undoListeners.add(listener)
+    return () => this.undoListeners.delete(listener)
   }
 
   // Import
@@ -140,13 +148,63 @@ export class MoneyService {
     this.analyse(accountsToAnalyse(result))
     if (result.accounts.some((a) => a.created)) this.accountsAddedOrRemoved()
     if (newProfiles.length > 0) this.notifyResolvable('profiles')
-    else if (input.source === 'upload') this.notifyResolvable('imported')
+    else this.notifyResolvable('imported')
     return result
+  }
+
+  /**
+   * Undoes an import: deletes the transactions and balances it added, and the accounts it created
+   * that hold nothing else and that the user never touched. The run stays in the history. A row a
+   * later file also had goes too, since that file did not add it: importing it again brings it back.
+   */
+  undoImport(importRunId: string): Outcome<ImportRun> {
+    const run = this.stores.importRuns.get(importRunId)
+    if (run === undefined) return fail('not-found')
+    if (run.status !== 'succeeded') return fail('not-allowed', 'Only an import that went through can be undone')
+    if (run.undoneAt) return { ok: true, value: run }
+    const { accountIds } = run
+    const merchants = this.queries.merchantsOfRun(importRunId)
+    const removed: string[] = []
+    this.db.transaction(() => {
+      this.stores.importRuns.undo(importRunId, this.deps.clock.now())
+      for (const id of accountIds) {
+        const account = this.stores.accounts.get(id)
+        const isUntouched = account?.createdAt === run.startedAt && account.updatedAt === account.createdAt
+        if (!isUntouched || this.queries.accountStatsFor(id).count > 0 || this.stores.anchors.forAccount(id).length > 0) continue
+        this.stores.accounts.delete(id)
+        removed.push(id)
+      }
+    })()
+    for (const id of removed) this.analyses.delete(id)
+    if (accountIds.length > 0) {
+      this.emit({ type: 'accounts.changed', accountIds })
+      this.emit({ type: 'transactions.changed', accountIds })
+    }
+    if (merchants.length > 0) this.emit({ type: 'merchants.changed', merchantIds: merchants })
+    if (removed.length > 0) {
+      // Their series and alerts went with them.
+      this.emit({ type: 'recurring.changed', accountIds: removed })
+      this.emit({ type: 'alerts.changed', accountIds: removed })
+      this.accountsAddedOrRemoved()
+    }
+    this.analyse(accountIds.filter((id) => !removed.includes(id)))
+    for (const listener of this.undoListeners) listener(importRunId)
+    return { ok: true, value: this.stores.importRuns.get(importRunId) as ImportRun }
   }
 
   /** Whether these exact bytes were imported before into an account that still has them. */
   alreadyImported(fileHash: string): boolean {
-    return this.stores.importRuns.succeededByHash(fileHash).some((r) => r.accountIds.length > 0)
+    return this.importOf(fileHash) !== undefined
+  }
+
+  /** The latest import of these exact bytes whose transactions or balances are still there. */
+  importOf(fileHash: string): ImportRun | undefined {
+    return this.stores.importRuns.succeededByHash(fileHash).find((r) => r.accountIds.length > 0)
+  }
+
+  /** The user undid an import of these exact bytes: only they can ask for it again. */
+  wasUndone(fileHash: string): boolean {
+    return this.stores.importRuns.succeededByHash(fileHash).some((r) => Boolean(r.undoneAt))
   }
 
   /**
@@ -559,7 +617,7 @@ export class MoneyService {
       try {
         listener(reason)
       } catch (e) {
-        this.deps.log(`watch retry failed: ${e instanceof Error ? e.name : 'error'}`)
+        this.deps.log(`retry of waiting files failed: ${e instanceof Error ? e.name : 'error'}`)
       }
     }
   }
