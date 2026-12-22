@@ -57,34 +57,6 @@ export interface ForecastPoint {
   events: { label: string; amount: number }[]
 }
 
-export type EmailCategory =
-  | 'bills'
-  | 'deadlines'
-  | 'people'
-  | 'security'
-  | 'updates'
-  | 'newsletters'
-  | 'promotions'
-
-export interface EmailAction {
-  kind: 'reminder' | 'reply'
-  title?: string
-  dueInDays?: number
-  draft?: string
-}
-
-export interface Email {
-  id: string
-  from: string
-  address: string
-  subject: string
-  body: string
-  hoursAgo: number
-  category: EmailCategory
-  summary: string
-  actions: EmailAction[]
-}
-
 export interface Reminder {
   id: string
   title: string
@@ -92,10 +64,4 @@ export interface Reminder {
   done: boolean
   source?: string // sender of the email it came from
   alertId?: string // money alert it came from
-}
-
-export interface Rules {
-  categories: Record<EmailCategory, boolean>
-  vip: string[] // addresses always important
-  muted: string[] // addresses never important
 }

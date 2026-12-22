@@ -13,18 +13,20 @@ It is open source and self-hosted: each person runs their own copy with their ow
 
 ## Status
 
-Aide is at **stage 2 of 7**: the foundation, the money core and the money interface are built. It is not ready for everyday use: email, the model layer and the secretary features are still to come.
+Aide is at **stage 3 of 7**: the foundation, the money core, the money interface and email are built. Email has been tested against a scripted mail server only; the check on real Outlook and Gmail accounts is still to run. It is not ready for everyday use: the model layer and the secretary features are still to come.
 
 What exists today:
 
 - A desktop app (Electron) that keeps running in the tray, with a Windows installer that installs for your user without administrator rights and updates itself from this project's GitHub releases (it asks before installing).
 - A core service that the app starts in the background, with an encrypted database and a local API that only the interface can call.
 - **Your money, from statement files.** Import bank statements (OFX, QFX, CAMT.053, QIF, CSV) by dropping them on the window, picking them, or saving them into a watched folder. Aide asks once how to read an unknown CSV, never imports the same transaction twice, and shows your accounts, balances, a 30-day forecast with its lowest point, recurring payments, a monthly estimate by category, alerts (missed, unusual, duplicate or changed payments, low balance) and your transactions. Accounts in several currencies are totalled with the European Central Bank's daily rate.
+- **Your email, read only.** Add a mailbox (Gmail, Fastmail or iCloud with an app password, any IMAP server with a password; Outlook with Microsoft's sign-in once the project's application id is registered). Aide reads the last 30 days of the inbox and keeps it in sync, never marking, moving or sending anything. Bulk mail is set aside with the reason shown, you can always show or never show a sender, and a statement attached by a sender you mark as a bank is imported into Money. Mail is shown as text; nothing is ever loaded from the sender.
 - English and French throughout, dark and light themes, a command palette (Ctrl K), and a sample-data mode for exploring without your own files.
 
 What does not exist yet:
 
-- Connections to real email accounts or banks. Inbox and Reminders still show invented sample data.
+- Connections to banks. Reminders still show invented sample data.
+- Sorting mail by importance: without a model, mail that is not bulk and has no rule is listed as "not sorted".
 - Any model (LLM) integration: no recaps, no daily briefing, and the Ask Aide panel answers every question with the same locally computed summary.
 - The approval queue, scheduler, notifications and backups.
 - Installers for macOS and Linux.

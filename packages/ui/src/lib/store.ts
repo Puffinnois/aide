@@ -1,15 +1,33 @@
-// The prototype's sample state (reminders, mail rules, sample bank data), for the views that have
+// The prototype's sample state (reminders, sample bank data), for the views that have
 // no core API yet. StoreProvider fills it; settings live in ./settings.
 import { createContext, useContext } from 'react'
-import type { Alert, Email, ForecastPoint, Recurring, Reminder, Rules, Txn } from './types'
+import type { Alert, ForecastPoint, Recurring, Reminder, Txn } from './types'
 import type { BudgetLine } from './finance'
 
+/** What of it is kept in this browser's storage. */
 export interface Saved {
-  rules: Rules
   reminders: Reminder[]
+  /** Sample alerts the user dismissed. */
   dismissed: string[]
-  handled: string[]
 }
+
+/**
+ * The stored state. Of an earlier version's, which also held the prototype's handled emails and
+ * importance rules, only what is still used is read, and the next save drops the rest: mail lives
+ * in the core now.
+ */
+export function readSaved(raw: string | null, initial: Saved): Saved {
+  if (raw === null) return initial
+  try {
+    const saved = JSON.parse(raw) as Partial<Saved> | null
+    return { reminders: saved?.reminders ?? initial.reminders, dismissed: saved?.dismissed ?? initial.dismissed }
+  } catch {
+    return initial
+  }
+}
+
+/** The reminders Aide starts with are sample data (stage 5 owns reminders). */
+export const isSampleReminder = (r: Pick<Reminder, 'id'>): boolean => r.id.startsWith('r-seed-')
 
 export interface ReminderInput {
   title: string
@@ -28,16 +46,12 @@ export interface Store extends Saved {
   /** Every sample alert, dismissed ones too: the Money view lists those to reopen them. */
   allAlerts: Alert[]
   budget: { lines: BudgetLine[]; income: number }
-  emails: Email[]
-  important: Email[]
   addReminder: (r: ReminderInput, dueInDays: number) => void
   addReminderOn: (r: ReminderInput, due: string) => void
   toggleReminder: (id: string) => void
   removeReminder: (id: string) => void
   dismissAlert: (id: string) => void
   restoreAlert: (id: string) => void
-  markHandled: (id: string) => void
-  setRules: (fn: (r: Rules) => Rules) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

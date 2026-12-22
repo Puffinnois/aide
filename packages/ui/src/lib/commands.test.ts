@@ -91,4 +91,26 @@ describe('command palette commands', () => {
     // Accounts come after the views, and the view commands keep their place.
     expect(goto.findIndex((i) => i.id === 'go.settings')).toBeLessThan(goto.findIndex((i) => i.id === `account.go.${first.id}`))
   })
+
+  it('reach the mail: sync, add a mailbox, the importance settings, one mailbox', async () => {
+    await i18n.changeLanguage('en')
+    const mail = { canAdd: true, hasMail: true, mailboxes: [{ id: 'm1', address: 'camille@atelier.example' }], sync: vi.fn() }
+    const c = context({ mail })
+    const all = resolveCommands(c).flatMap((s) => s.items)
+    const run = (id: string) => all.find((i) => i.id === id)?.run()
+    run('mail.sync')
+    expect(mail.sync).toHaveBeenCalled()
+    run('mail.add')
+    expect(c.go).toHaveBeenCalledWith('settings', { addMailbox: true })
+    run('go.importance')
+    expect(c.go).toHaveBeenCalledWith('inbox', { importance: true })
+    expect(all.find((i) => i.id === 'mailbox.go.m1')).toMatchObject({ label: 'camille@atelier.example', hint: 'Mailbox' })
+    run('mailbox.go.m1')
+    expect(c.go).toHaveBeenCalledWith('inbox', { mailboxId: 'm1' })
+    // Nothing to sync before the first mailbox, and nothing at all without a core.
+    const before = resolveCommands(context({ mail: { ...mail, hasMail: false, mailboxes: [] } })).flatMap((s) => s.items).map((i) => i.id)
+    expect(before).toContain('mail.add')
+    expect(before).not.toEqual(expect.arrayContaining(['mail.sync']))
+    expect(resolveCommands(context()).flatMap((s) => s.items).map((i) => i.id).filter((id) => /mail|importance/.test(id))).toEqual([])
+  })
 })

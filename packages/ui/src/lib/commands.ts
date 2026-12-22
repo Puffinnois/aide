@@ -1,9 +1,9 @@
 // The command palette's commands. Adding one is one line in COMMANDS: an id, a section, a label
 // from the strings, and what it does with the CommandContext. Files waiting in the import folder
-// add one command each (waitingCommands), and so does each account (accountCommands): go to it,
-// and give it a balance.
+// add one command each (waitingCommands), and so do each account (accountCommands: go to it, and
+// give it a balance) and each mailbox (mailboxCommands: its mail).
 import type { TFunction } from 'i18next'
-import type { AccountSummary, Locale, Settings, SettingsPatch } from '@aide/shared'
+import type { AccountSummary, Locale, MailboxSummary, Settings, SettingsPatch } from '@aide/shared'
 import { MESSAGES } from '../i18n'
 import type { Importer } from './importer'
 import type { Go } from './navigation'
@@ -22,6 +22,16 @@ export interface CommandContext {
   importer?: Pick<Importer, 'start' | 'openWaiting' | 'waiting' | 'waitingFiles' | 'openFolder' | 'folder'>
   /** The user's accounts, names as shown (lib/accountLabel); absent on sample data. */
   accounts?: readonly AccountSummary[]
+  mail?: {
+    /** There is a core to add a mailbox to. */
+    canAdd: boolean
+    /** The Inbox lists mail, real or sample: its settings have something to act on. */
+    hasMail: boolean
+    /** The user's mailboxes; none on sample mail. */
+    mailboxes: readonly Pick<MailboxSummary, 'id' | 'address'>[]
+    /** "Sync now", for every mailbox. */
+    sync: () => void
+  }
 }
 
 export interface Command {
@@ -56,10 +66,35 @@ export const COMMANDS: Command[] = [
     when: (c) => (c.importer?.openFolder ?? null) !== null,
     run: (c) => c.importer?.openFolder?.(),
   },
+  {
+    id: 'mail.sync',
+    section: 'actions',
+    label: (c) => c.t('palette.syncMail'),
+    keywords: (c) => c.t('palette.syncMailKeywords').split(' '),
+    when: (c) => (c.mail?.mailboxes.length ?? 0) > 0,
+    run: (c) => c.mail?.sync(),
+  },
+  {
+    id: 'mail.add',
+    section: 'actions',
+    label: (c) => c.t('palette.addMailbox'),
+    keywords: (c) => c.t('palette.addMailboxKeywords').split(' '),
+    when: (c) => c.mail?.canAdd === true,
+    run: (c) => c.go('settings', { addMailbox: true }),
+  },
   { id: 'assistant', section: 'actions', label: (c) => c.t('palette.askAide'), keywords: (c) => [c.t('assistant.title')], run: (c) => c.openAssistant() },
 
   { id: 'go.today', section: 'goto', label: (c) => c.t('nav.today'), run: (c) => c.go('today') },
   { id: 'go.inbox', section: 'goto', label: (c) => c.t('nav.inbox'), run: (c) => c.go('inbox') },
+  {
+    id: 'go.importance',
+    section: 'goto',
+    label: (c) => c.t('palette.importance'),
+    hint: (c) => c.t('nav.inbox'),
+    keywords: (c) => c.t('palette.importanceKeywords').split(' '),
+    when: (c) => c.mail?.hasMail === true,
+    run: (c) => c.go('inbox', { importance: true }),
+  },
   { id: 'go.money', section: 'goto', label: (c) => c.t('nav.money'), run: (c) => c.go('money') },
   { id: 'go.reminders', section: 'goto', label: (c) => c.t('nav.reminders'), run: (c) => c.go('reminders') },
   { id: 'go.accounts', section: 'goto', label: (c) => c.t('accounts.title'), hint: (c) => c.t('nav.money'), run: (c) => c.go('accounts') },
@@ -120,9 +155,21 @@ export function accountCommands(c: CommandContext): { actions: Command[]; goto: 
   }
 }
 
+/** One command per mailbox: the Inbox with its mail only. */
+export function mailboxCommands(c: CommandContext): Command[] {
+  return (c.mail?.mailboxes ?? []).map((m) => ({
+    id: `mailbox.go.${m.id}`,
+    section: 'goto' as const,
+    label: () => m.address,
+    hint: (ctx: CommandContext) => ctx.t('palette.mailbox'),
+    keywords: (ctx: CommandContext) => [ctx.t('palette.mailbox'), ...ctx.t('palette.mailboxKeywords').split(' ')],
+    run: (ctx: CommandContext) => ctx.go('inbox', { mailboxId: m.id }),
+  }))
+}
+
 /**
  * COMMANDS with the waiting files' commands after "Import a statement…", the balance commands
- * after the other actions, and the accounts after the views.
+ * after the other actions, and the accounts and the mailboxes after the views.
  */
 export function allCommands(c: CommandContext): Command[] {
   const accounts = accountCommands(c)
@@ -136,6 +183,7 @@ export function allCommands(c: CommandContext): Command[] {
     ...accounts.actions,
     ...COMMANDS.slice(actionsEnd, gotoEnd),
     ...accounts.goto,
+    ...mailboxCommands(c),
     ...COMMANDS.slice(gotoEnd),
   ]
 }

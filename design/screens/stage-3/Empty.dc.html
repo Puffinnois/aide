@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No mailbox yet, and the first sync</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=Space+Grotesk:wght@500..700&amp;display=swap">
+<style>
+body{margin:0}
+.t-dark{--bg:#0a0a0b;--side:#0f0f11;--panel:#151517;--panel-2:#1c1c1f;--hover:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.22);--text:#f0efec;--text-2:#c3c2b7;--muted:#8b8983;--accent:#8f8cf9;--accent-ink:#0d0d12;--accent-soft:rgba(143,140,249,.14);--critical:#e66767;--critical-soft:rgba(208,59,59,.14);--warning:#fab219;--warning-soft:rgba(250,178,25,.12);--good:#0ca30c;--shadow:inset 0 1px 0 rgba(255,255,255,.03),0 12px 32px -18px rgba(0,0,0,.8)}
+.t-light{--bg:#f6f6f3;--side:#f0efeb;--panel:#fff;--panel-2:#f6f6f3;--hover:rgba(11,11,11,.04);--line:rgba(11,11,11,.09);--line-strong:rgba(11,11,11,.3);--text:#0b0b0b;--text-2:#52514e;--muted:#6f6d67;--accent:#5a50d6;--accent-ink:#fff;--accent-soft:rgba(90,80,214,.1);--critical:#c22f2f;--critical-soft:rgba(208,59,59,.09);--warning:#8f6200;--warning-soft:rgba(250,178,25,.16);--good:#007800;--shadow:0 1px 2px rgba(11,11,11,.04),0 10px 28px -20px rgba(11,11,11,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.btn{font:600 13.5px Inter,sans-serif;border-radius:10px;padding:0 14px;min-height:36px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-g{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn-s{min-height:30px;padding:0 10px;font-size:13px}
+.pill{font:650 11.5px Inter;letter-spacing:.04em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.nav{color:var(--text-2);text-decoration:none;padding:9px 10px;border-radius:10px;display:flex;justify-content:space-between}
+.mr{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.av{flex:0 0 34px;height:34px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;font:650 12.5px Inter;color:var(--text-2)}
+.gh{margin:0;padding:10px 16px;font:650 11.5px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--line);background:var(--panel-2)}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld{display:flex;flex-direction:column;gap:5px;font:600 13px Inter;color:var(--text-2)}
+.fld input,.fld select{font:400 14.5px Inter;min-height:38px;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg);color:var(--text);padding:0 12px;box-sizing:border-box;width:100%}
+.sw{flex:0 0 36px;height:20px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel-2);padding:2px;box-sizing:border-box;cursor:pointer;display:flex}
+.sw[aria-checked=true]{background:var(--accent);border-color:var(--accent);justify-content:flex-end}
+.sw span{width:14px;height:14px;border-radius:50%;background:var(--text)}
+.sw[aria-checked=true] span{background:var(--accent-ink)}
+.ch{margin:0 0 6px;font:600 13px Inter;color:var(--muted)}
+.sk{background:var(--panel-2);border-radius:6px;height:12px}
+a{color:var(--accent)}a:hover{color:var(--text)}
+</style>
+</helmet>
+<div class="t-{{theme}}" style="background: var(--bg); color: var(--text); font: 400 14.5px/1.5 Inter, sans-serif; display: flex; flex-wrap: wrap; min-height: 100vh">
+    <nav aria-label="Main" style="flex: 0 0 236px; background: var(--side); border-right: 1px solid var(--line); padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px">
+      <span style="width: 28px; height: 28px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700">A</span>
+      <span style="font-weight: 650; font-size: 15px">Aide</span>
+    </div>
+    <a href="Today.dc.html" class="nav">Today</a>
+    <a href="Main.dc.html" aria-current="page" style="color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); font-weight: 600" class="nav">Inbox</a>
+    <a href="#" class="nav">Money</a>
+    <a href="#" class="nav">Reminders <span style="color: var(--muted); font-size: 12.5px">sample</span></a>
+    <a href="Mailboxes.dc.html" class="nav">Settings</a>
+    <div style="flex-grow: 1"></div>
+    <button class="btn btn-g" style="justify-content: space-between; width: 100%; border: 1px solid var(--line)">Search or act <kbd style="font: 500 11.5px Inter; color: var(--muted)">Ctrl K</kbd></button>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 36px; box-sizing: border-box">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+      <header style="max-width: 62ch">
+        <h1 style="margin: 0; font: 600 34px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.03em">Inbox</h1>
+        <p style="margin: 8px 0 0; font-size: 15.5px; color: var(--text-2)">The Inbox before and just after the first mailbox: four states, shown together.</p>
+      </header>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start">
+        <section class="card" aria-labelledby="e1" style="padding: 40px 28px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center">
+          <p class="ch" style="margin: 0">No mailbox yet</p>
+          <h2 id="e1" style="margin: 0; font: 600 18px/1.3 Inter">Connect a mailbox to see what needs you</h2>
+          <p style="margin: 0; max-width: 46ch; color: var(--text-2)">Aide reads your inbox and sets the bulk mail aside. It only reads: nothing is marked as read, moved or sent, and your mail stays on this computer.</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding-top: 4px"><a href="AddMailbox.dc.html" class="btn btn-p">Add a mailbox</a><button class="btn btn-g">Look at sample mail</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="e2" style="overflow: hidden">
+          <div style="padding: 14px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+            <p class="ch" style="margin: 0; flex: 1">With sample mail</p>
+            <span class="pill" style="background: var(--hover); color: var(--text-2)">Sample data</span>
+            <a href="AddMailbox.dc.html" class="btn btn-s">Add a mailbox</a>
+          </div>
+          <h2 id="e2" class="gh">Important · 2</h2>
+          <div class="mr" style="border-top: 0"><span class="av">MD</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; justify-content: space-between; gap: 8px"><strong class="one">Marc Dubois, accountant</strong><span style="font-size: 12.5px; color: var(--muted)">2 h ago</span></span><span class="one" style="font-size: 13.5px; color: var(--text-2)">Two documents missing for your tax return</span></span></div>
+          <div class="mr"><span class="av">LE</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; justify-content: space-between; gap: 8px"><strong class="one">Lycée Émile-Roy</strong><span style="font-size: 12.5px; color: var(--muted)">Yesterday</span></span><span class="one" style="font-size: 13.5px; color: var(--text-2)">Parent meeting moved to Thursday</span></span></div>
+          <p style="margin: 0; padding: 10px 16px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line)">Invented emails, to show how the Inbox works. They disappear when you add a mailbox.</p>
+        </section>
+
+        <section class="card" aria-labelledby="e3" style="overflow: hidden">
+          <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <p class="ch" style="margin: 0">First sync in progress</p>
+            <h2 id="e3" style="margin: 0; font: 600 16px/1.3 Inter">Reading the last 30 days of camille.roux@gmail.example</h2>
+            <div role="progressbar" aria-valuenow="37" aria-valuemin="0" aria-valuemax="100" aria-label="First sync" style="height: 6px; border-radius: 999px; background: var(--panel-2)"><div style="width: 37%; height: 100%; border-radius: 999px; background: var(--accent)"></div></div>
+            <p style="margin: 0; font-size: 13.5px; color: var(--text-2)">320 of 870 emails, newest first. You can already read what is here.</p>
+          </div>
+          <h2 class="gh">Not sorted · 9</h2>
+          <div class="mr" style="border-top: 0"><span class="av">TG</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; justify-content: space-between; gap: 8px"><strong class="one">Thomas Girard</strong><span style="font-size: 12.5px; color: var(--muted)">10:47</span></span><span class="one" style="font-size: 13.5px; color: var(--text-2)">Saturday, are you still coming?</span></span></div>
+          <div class="mr"><span class="av">NP</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; justify-content: space-between; gap: 8px"><strong class="one">Nadia Perrin</strong><span style="font-size: 12.5px; color: var(--muted)">Yesterday</span></span><span class="one" style="font-size: 13.5px; color: var(--text-2)">Re: Quote for the kitchen shelves</span></span></div>
+          <div class="mr" aria-hidden="true"><span class="av" style="border: 0"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 4px 0"><span class="sk" style="width: 40%"></span><span class="sk" style="width: 75%"></span></span></div>
+        </section>
+
+        <div style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+          <section class="card" aria-labelledby="e4" style="padding: 28px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center">
+            <p class="ch" style="margin: 0">Nothing important</p>
+            <h2 id="e4" style="margin: 0; font: 600 16px/1.3 Inter">Nothing from the senders you always show</h2>
+            <p style="margin: 0; max-width: 46ch; color: var(--text-2)">14 emails are not sorted. They are listed below, newest first.</p>
+          </section>
+          <section class="card" aria-label="Loading" aria-busy="true" style="overflow: hidden">
+            <p class="ch" style="margin: 0; padding: 14px 16px 6px">Loading shape</p>
+            <div class="mr" style="border-top: 0"><span class="av" style="border: 0"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 4px 0"><span class="sk" style="width: 35%"></span><span class="sk" style="width: 80%"></span></span></div>
+            <div class="mr"><span class="av" style="border: 0"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 4px 0"><span class="sk" style="width: 45%"></span><span class="sk" style="width: 65%"></span></span></div>
+            <div class="mr"><span class="av" style="border: 0"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 4px 0"><span class="sk" style="width: 30%"></span><span class="sk" style="width: 70%"></span></span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme ?? 'dark' };
+  }
+}
+</script>
+</body>
+</html>

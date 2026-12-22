@@ -29,8 +29,8 @@ export type ImportedResult = Extract<ImportResult, { status: 'imported' }>
 export type NeedsProfileResult = Extract<ImportResult, { status: 'needs-profile' }>
 export type NeedsInputResult = Extract<ImportResult, { status: 'needs-input' }>
 
-/** Where the file is: its bytes, read once in the interface, or the core's waiting file. */
-export type ImportSource = { kind: 'upload'; file: Blob } | { kind: 'waiting'; id: string }
+/** Where the file is: its bytes, read once in the interface, the core's waiting file, or an email's attachment. */
+export type ImportSource = { kind: 'upload'; file: Blob } | { kind: 'waiting'; id: string } | { kind: 'email'; emailId: string; index: number }
 
 export type ImportStep =
   | { kind: 'working' }
@@ -87,6 +87,8 @@ export const IMPORT_PROBLEMS = [
   'account-gone',
   'profile',
   'changed',
+  'email-gone',
+  'mailbox',
   'unreachable',
   'failed',
 ] as const
@@ -110,6 +112,7 @@ const PROBLEM_BY_CODE: Record<string, ImportProblem> = {
   'csv-profile-required': 'csv-unreadable',
   CONFLICT: 'changed',
   NOT_FOUND: 'changed',
+  STATEMENT_GONE: 'email-gone',
   unreachable: 'unreachable',
 }
 
@@ -122,6 +125,7 @@ export function importProblem(code: string): ImportProblem {
   const known = PROBLEM_BY_CODE[code]
   if (known) return known
   if (code.startsWith('csv-')) return 'csv-unreadable'
+  if (code.startsWith('MAIL_')) return 'mailbox'
   if (/^(xml|ofx|camt|qif)-|^parser-crashed$|^encoding-|^currency-invalid$/.test(code)) return 'unreadable'
   return 'failed'
 }

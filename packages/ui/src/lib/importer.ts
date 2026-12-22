@@ -1,7 +1,7 @@
 // The import flow's entry points, for any part of the interface: the Money header, the gap alert,
 // the command palette, the empty state (task 6). ImportProvider (components/import) fills it.
 import { createContext, useContext } from 'react'
-import type { WaitingFile } from '@aide/shared'
+import type { ImportResult, WaitingFile } from '@aide/shared'
 import type { WaitingView } from './importFlow'
 
 export interface Importer {
@@ -11,6 +11,8 @@ export interface Importer {
   importFiles: (files: readonly File[]) => void
   /** Opens the flow at the question a file in the import folder is waiting on. */
   openWaiting: (file: WaitingFile) => void
+  /** Opens the flow at what a statement attached to an email asks, as the core just answered. */
+  openStatement: (statement: { emailId: string; index: number; name: string; result: ImportResult }) => void
   /** The waiting files to list, without those the user left until they change. */
   waiting: WaitingView[]
   /** Every waiting file, as the core lists it. */

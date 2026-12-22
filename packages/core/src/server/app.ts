@@ -18,6 +18,8 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import type { WSContext } from 'hono/ws'
+import type { Mailboxes } from '../mail/mailboxes.js'
+import type { MailService } from '../mail/service.js'
 import type { MoneyService } from '../money/service.js'
 import type { WatchController } from '../money/watch/controller.js'
 import type { SettingsStore } from '../settings.js'
@@ -27,6 +29,8 @@ import { accountRoutes } from './routes/accounts.js'
 import { analysisRoutes } from './routes/analysis.js'
 import { bankProfileRoutes } from './routes/bank-profiles.js'
 import { importRoutes } from './routes/imports.js'
+import { mailRoutes } from './routes/mail.js'
+import { mailboxRoutes } from './routes/mailboxes.js'
 import { merchantRoutes } from './routes/merchants.js'
 import { transactionRoutes } from './routes/transactions.js'
 import { watchRoutes } from './routes/watch.js'
@@ -41,6 +45,8 @@ export interface AppDeps {
   uiDir?: string
   money: MoneyService
   watch: WatchController
+  mail: MailService
+  mailboxes: Mailboxes
   log: (line: string) => void
 }
 
@@ -127,11 +133,13 @@ export function createApp(deps: AppDeps, events: ReturnType<typeof createBroadca
 
   accountRoutes(app, deps.money, reply)
   transactionRoutes(app, deps.money, reply)
-  importRoutes(app, deps.money, reply)
+  importRoutes(app, deps.money, deps.mail.queries, reply)
   bankProfileRoutes(app, deps.money, reply)
   merchantRoutes(app, deps.money, reply)
   analysisRoutes(app, deps.money, reply)
   watchRoutes(app, deps.watch, reply)
+  mailboxRoutes(app, deps.mailboxes, reply)
+  mailRoutes(app, deps.mail, reply)
 
   app.get(
     ROUTES.events,

@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { QueryClient, type QueryKey } from '@tanstack/react-query'
-import type { CoreEvent, ImportSettings, WatchStatus } from '@aide/shared'
+import { describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query'
+import { EventSchema, MailboxListSchema, type CoreEvent, type ImportSettings, type MailboxList, type MailboxStatus, type WatchStatus } from '@aide/shared'
 import { applyEvent } from './events'
-import { moneyKeys } from './queryKeys'
+import { mailKeys, moneyKeys } from './queryKeys'
+import { mailRecorded } from './testdata/mailRecorded'
 
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
@@ -132,5 +133,98 @@ describe('applyEvent', () => {
     applyEvent(qc, { type: 'import-settings.changed', importSettings })
     expect(qc.getQueryData(moneyKeys.watch())).toEqual(watch)
     expect(qc.getQueryData(moneyKeys.importSettings())).toEqual(importSettings)
+  })
+})
+
+const MAIL_KEYS: Record<string, QueryKey> = {
+  overview: mailKeys.overview(),
+  mailboxes: mailKeys.mailboxes(),
+  presets: mailKeys.presets(),
+  settings: mailKeys.settings(),
+  importance: mailKeys.importance(),
+  emails: mailKeys.emails({ group: 'unsorted', status: 'open' }),
+  email: mailKeys.email(A),
+  contacts: mailKeys.contacts(),
+  allContacts: mailKeys.contacts(true),
+  accounts: moneyKeys.accounts(),
+  imports: moneyKeys.imports(),
+}
+
+/** As staleAfter, with a real list of mailboxes in the cache, which it also returns. */
+function mailAfter(event: CoreEvent, mailboxes: MailboxList | null = MailboxListSchema.parse(mailRecorded.mailboxes)) {
+  const qc = new QueryClient()
+  for (const key of Object.values(MAIL_KEYS)) qc.setQueryData(key, { cached: true })
+  if (mailboxes) qc.setQueryData(mailKeys.mailboxes(), mailboxes)
+  else qc.removeQueries({ queryKey: mailKeys.mailboxes() })
+  applyEvent(qc, event)
+  const stale = Object.entries(MAIL_KEYS)
+    .filter(([, key]) => qc.getQueryState(key)?.isInvalidated)
+    .map(([name]) => name)
+    .sort()
+  return { stale, list: qc.getQueryData<MailboxList>(mailKeys.mailboxes()) }
+}
+
+describe('mail events', () => {
+  const mailboxes = MailboxListSchema.parse(mailRecorded.mailboxes)
+  const [first] = mailboxes.items
+
+  it('are those the core sends', () => {
+    for (const event of mailRecorded.events) expect(EventSchema.safeParse(event).success, event.type).toBe(true)
+  })
+
+  it('refetch everything on (re)connect; a change of money’s data mode is not mail’s', () => {
+    expect(mailAfter({ type: 'hello', status }).stale).toEqual(Object.keys(MAIL_KEYS).sort())
+    expect(mailAfter({ type: 'status.changed', status }).stale).toEqual(['accounts', 'imports'])
+  })
+
+  it('refetch the lists, the overview and the counts when mail arrives', () => {
+    expect(mailAfter({ type: 'mail.synced', mailboxId: A, newCount: 3 }).stale).toEqual(['emails', 'mailboxes', 'overview'])
+  })
+
+  it('refetch the lists, the overview and the open email when emails change', () => {
+    expect(mailAfter({ type: 'mail.changed', mailboxIds: [A] }).stale).toEqual(['email', 'emails', 'overview'])
+  })
+
+  it('refetch the rules, and the open email that shows its sender’s', () => {
+    expect(mailAfter({ type: 'contacts.changed', contactIds: [A] }).stale).toEqual(['allContacts', 'contacts', 'email'])
+  })
+
+  it('refetch the overview when the day changes: its period moves', () => {
+    expect(mailAfter({ type: 'day.changed', today: '2026-12-22' }).stale).toEqual(['accounts', 'overview'])
+  })
+
+  it('write a mailbox’s status in place, and refetch the overview only for a change of state', () => {
+    const reading = (done: number): MailboxStatus => ({ state: 'syncing', lastSyncedAt: null, progress: { done, total: 870 } })
+    const started = mailAfter({ type: 'mailbox.status', mailboxId: first.id, status: reading(50) })
+    expect(started.stale).toEqual(['overview'])
+    expect(started.list?.items).toEqual([{ ...first, status: reading(50) }, ...mailboxes.items.slice(1)])
+    const further = mailAfter({ type: 'mailbox.status', mailboxId: first.id, status: reading(100) }, started.list)
+    expect(further.stale).toEqual([])
+    expect(further.list?.items[0].status).toEqual(reading(100))
+  })
+
+  it('refetch the list for a mailbox it does not know', () => {
+    const status: MailboxStatus = { state: 'up-to-date', lastSyncedAt: null }
+    expect(mailAfter({ type: 'mailbox.status', mailboxId: B, status }).stale).toEqual(['mailboxes', 'overview'])
+    expect(mailAfter({ type: 'mailbox.status', mailboxId: B, status }, null).stale).toEqual(['overview'])
+  })
+
+  it('take a removed mailbox out, with its mail and its imports’ source', () => {
+    const removed = mailAfter({ type: 'mailbox.status', mailboxId: first.id, status: null })
+    expect(removed.list?.items).toEqual(mailboxes.items.slice(1))
+    expect(removed.stale).toEqual(['email', 'emails', 'imports', 'overview'])
+  })
+
+  it('refetch a list that was being read when the status came: that answer may be older', async () => {
+    const qc = new QueryClient()
+    let reads = 0
+    const later: MailboxList = { items: [{ ...first, status: { state: 'up-to-date', lastSyncedAt: null } }] }
+    // The first answer never comes back before the event; the second is what the core has since.
+    const queryFn = () => (reads++ === 0 ? new Promise<MailboxList>(() => {}) : Promise.resolve(later))
+    const stop = new QueryObserver<MailboxList>(qc, { queryKey: mailKeys.mailboxes(), queryFn }).subscribe(() => {})
+    applyEvent(qc, { type: 'mailbox.status', mailboxId: first.id, status: later.items[0].status })
+    await vi.waitFor(() => expect(qc.getQueryData(mailKeys.mailboxes())).toEqual(later))
+    expect(reads).toBe(2)
+    stop()
   })
 })

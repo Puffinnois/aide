@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createSecretKey, hkdfSync, randomBytes, type KeyObject } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -6,7 +6,7 @@ import { join } from 'node:path'
 // which a machine may lack, and the keychain path must start without it.
 import type { Algorithm, Version } from '@node-rs/argon2'
 import { z } from 'zod'
-import { DB_KEY_BYTES } from './db/open.js'
+import { DB_KEY_BYTES, openDatabase, type Db } from './db/open.js'
 import { CoreError } from './errors.js'
 
 export const DB_FILE = 'aide.db'
@@ -38,6 +38,48 @@ export type KeySource = { dbKey: string } | { passphrase: string }
 /** Returns the 32-byte database key from a hex key or a passphrase. */
 export async function resolveDbKey(dataDir: string, source: KeySource): Promise<Buffer> {
   return 'dbKey' in source ? parseHexKey(source.dbKey) : derivePassphraseKey(dataDir, source.passphrase)
+}
+
+/** What a stored secret is for. Each purpose has a key of its own. */
+export const SECRET_PURPOSES = ['mail-password', 'oauth-refresh-token'] as const
+export type SecretPurpose = (typeof SECRET_PURPOSES)[number]
+
+/**
+ * The keys that seal secrets, one per purpose. KeyObjects rather than buffers: printing,
+ * JSON-encoding or logging one shows no key material.
+ */
+export type SecretKeys = Readonly<Record<SecretPurpose, KeyObject>>
+
+/**
+ * Derives the keys of the `secrets` table from the database key: HKDF-SHA-256, no salt (the
+ * input is already 256 random or Argon2id-derived bits), and a label per purpose. The labels are
+ * part of the stored format: changing one makes every secret sealed under it unreadable.
+ */
+export function deriveSecretKeys(dbKey: Buffer): SecretKeys {
+  if (dbKey.length !== DB_KEY_BYTES) throw new CoreError('BAD_CONFIG', `Database key must be ${DB_KEY_BYTES} bytes`)
+  const derive = (purpose: SecretPurpose): KeyObject => {
+    const bytes = Buffer.from(hkdfSync('sha256', dbKey, Buffer.alloc(0), `aide/secrets/v1/${purpose}`, 32))
+    try {
+      return createSecretKey(bytes)
+    } finally {
+      bytes.fill(0)
+    }
+  }
+  return { 'mail-password': derive('mail-password'), 'oauth-refresh-token': derive('oauth-refresh-token') }
+}
+
+/**
+ * Opens the database of a data folder and derives the secret keys, then wipes the database key:
+ * it exists as a buffer only inside this call, whether it succeeds or not.
+ */
+export async function openStorage(dataDir: string, source: KeySource): Promise<{ db: Db; secretKeys: SecretKeys }> {
+  const key = await resolveDbKey(dataDir, source)
+  try {
+    const secretKeys = deriveSecretKeys(key)
+    return { db: openDatabase(join(dataDir, DB_FILE), key), secretKeys }
+  } finally {
+    key.fill(0)
+  }
 }
 
 function parseHexKey(hex: string): Buffer {

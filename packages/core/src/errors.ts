@@ -9,6 +9,8 @@ export type CoreErrorCode =
   | 'SCHEMA_TOO_NEW'
   /** The HTTP server could not bind its port. */
   | 'LISTEN_FAILED'
+  /** A stored secret does not open: another key, another mailbox's row, or damaged bytes. */
+  | 'SECRET_UNREADABLE'
 
 /** An expected failure with a stable code. Messages never contain secrets. */
 export class CoreError extends Error {

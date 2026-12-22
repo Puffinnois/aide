@@ -51,3 +51,35 @@ export function useClock(): ClockReading {
 export function useToday(): string {
   return useClock().today
 }
+
+// The moment, for "4 minutes ago" and "tries again in 5 minutes". Apart from the reading above, so
+// that only what shows minutes renders this often.
+const NOW_TICK = 10_000
+let now = Date.now()
+const nowListeners = new Set<() => void>()
+let nowTimer: ReturnType<typeof setInterval> | undefined
+
+function subscribeNow(listener: () => void): () => void {
+  nowListeners.add(listener)
+  if (nowTimer === undefined) {
+    now = Date.now()
+    nowTimer = setInterval(() => {
+      now = Date.now()
+      for (const l of nowListeners) l()
+    }, NOW_TICK)
+  }
+  return () => {
+    nowListeners.delete(listener)
+    if (nowListeners.size === 0 && nowTimer !== undefined) {
+      clearInterval(nowTimer)
+      nowTimer = undefined
+    }
+  }
+}
+
+const getNow = () => now
+
+/** The present in milliseconds, at most 10 s old. */
+export function useNow(): number {
+  return useSyncExternalStore(subscribeNow, getNow, getNow)
+}

@@ -39,7 +39,7 @@ const SELECT = `
             SELECT account_id FROM transactions WHERE import_run_id = r.id
             UNION SELECT account_id FROM balance_anchors WHERE import_run_id = r.id
             ORDER BY account_id)) AS accountIds,
-         r.started_at AS startedAt, r.finished_at AS finishedAt
+         r.started_at AS startedAt, r.finished_at AS finishedAt, r.undone_at AS undoneAt
   FROM import_runs r`
 
 function toRun(row: unknown): ImportRun {
@@ -98,6 +98,15 @@ export class ImportRunStore {
     return this.db.transaction(() => {
       const run = this.start(input, startedAt)
       return this.finish(run.id, outcome, finishedAt) as ImportRun
+    })()
+  }
+
+  /** Marks a succeeded run as undone and deletes the transactions and balances it wrote. */
+  undo(id: string, now: string): void {
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM transactions WHERE import_run_id = ?').run(id)
+      this.db.prepare('DELETE FROM balance_anchors WHERE import_run_id = ?').run(id)
+      this.db.prepare('UPDATE import_runs SET undone_at = ? WHERE id = ?').run(now, id)
     })()
   }
 

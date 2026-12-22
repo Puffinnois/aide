@@ -140,6 +140,7 @@ const blobKeys = new WeakMap<Blob, number>()
 let nextBlobKey = 0
 function sourceKey(source: ImportSource): string {
   if (source.kind === 'waiting') return `waiting:${source.id}`
+  if (source.kind === 'email') return `email:${source.emailId}:${source.index}`
   let n = blobKeys.get(source.file)
   if (n === undefined) blobKeys.set(source.file, (n = ++nextBlobKey))
   return `upload:${n}`
@@ -157,6 +158,7 @@ export function useCsvPreview(source: ImportSource, request: CsvPreviewRequest |
     queryFn: () => {
       const c = need(client)
       const body = request as CsvPreviewRequest
+      if (source.kind === 'email') return c.previewStatement(source.emailId, source.index, body)
       return source.kind === 'upload' ? c.previewImport(source.file, body) : c.previewWaiting(source.id, body)
     },
     enabled: client !== null && connection.kind === 'connected' && request !== null,

@@ -146,6 +146,8 @@ export const ImportRunSchema = z.object({
   accountIds: z.array(IdSchema),
   startedAt: TimestampSchema,
   finishedAt: TimestampSchema.nullable(),
+  /** When the user undid it: what it added is gone. The core always gives it. */
+  undoneAt: TimestampSchema.nullable().optional(),
 })
 export type ImportRun = z.infer<typeof ImportRunSchema>
 
