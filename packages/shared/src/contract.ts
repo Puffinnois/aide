@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { IsoDateSchema } from './dates.js'
 import { IdSchema } from './finance.js'
+import { MailboxStatusSchema } from './mail.js'
 import { CurrencySchema } from './money.js'
 import { RateSourceSchema } from './rates.js'
 import { ImportSettingsSchema, ImportSummarySchema, WatchStatusSchema } from './watch.js'
@@ -44,7 +45,7 @@ export const StatusSchema = z.object({
   apiVersion: z.literal(API_VERSION),
   /** Number of the last database migration applied. */
   schemaVersion: z.number().int().nonnegative(),
-  /** "sample" until a real mailbox or account is connected: "live" once an account exists. */
+  /** Money's: "live" once an account exists. Mail has its own, in MailOverview. */
   dataMode: z.enum(['sample', 'live']),
   /** Whether a model provider is configured. */
   agent: z.boolean(),
@@ -97,6 +98,24 @@ export const API_ERROR_CODES = {
   FOLDER_MISSING: 400,
   /** 400: the import folder does not exist and could not be created. */
   FOLDER_CANNOT_CREATE: 400,
+  // The refusals of adding or updating a mailbox, one per MAILBOX_ERROR_CODES (MAILBOX_API_ERRORS).
+  // The user can correct the first ones; the 502s are the mail server's doing.
+  MAIL_WRONG_PASSWORD: 400,
+  MAIL_APP_PASSWORD_REQUIRED: 400,
+  MAIL_SIGN_IN_EXPIRED: 400,
+  MAIL_IMAP_DISABLED: 400,
+  MAIL_CERTIFICATE_REFUSED: 502,
+  MAIL_NO_ENCRYPTION: 502,
+  MAIL_UNREACHABLE: 502,
+  MAIL_SERVER_ERROR: 502,
+  /** 409: a Microsoft sign-in with neither a shipped application id nor the user's own. */
+  MAIL_APPLICATION_ID_MISSING: 409,
+  /** 429: a connection to this address is being tried already, or too many are at once. */
+  MAIL_TEST_IN_PROGRESS: 429,
+  /** 409: the email left the inbox, so its attachment cannot be fetched. */
+  STATEMENT_GONE: 409,
+  /** 409: the attachment cannot be used. Its state is now `failed`, with the reason (STATEMENT_ERRORS). */
+  STATEMENT_REFUSED: 409,
 } as const
 export type ApiErrorCode = keyof typeof API_ERROR_CODES
 
@@ -146,6 +165,22 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('day.changed'), today: IsoDateSchema }),
   /** New exchange rates were stored: combined figures in the display currency changed. */
   z.object({ type: z.literal('rates.changed'), source: RateSourceSchema, date: IsoDateSchema }),
+  // Mail events are strict: a field the contract does not name is refused, not passed on.
+  /** New emails were stored from this mailbox. */
+  z.strictObject({ type: z.literal('mail.synced'), mailboxId: IdSchema, newCount: z.number().int().positive() }),
+  /**
+   * Emails of these mailboxes were handled, sorted differently, gone from the server, or deleted
+   * with their mailbox, or a statement attached to one changed its state. Also after a change of
+   * a sender rule or of the importance settings, when it moved some.
+   */
+  z.strictObject({ type: z.literal('mail.changed'), mailboxIds: z.array(IdSchema) }),
+  /**
+   * A mailbox's sync state, with its new value. An id not seen before is a mailbox just added;
+   * a null status is one just removed.
+   */
+  z.strictObject({ type: z.literal('mailbox.status'), mailboxId: IdSchema, status: MailboxStatusSchema.nullable() }),
+  /** Contacts or sender rules set, changed or removed. */
+  z.strictObject({ type: z.literal('contacts.changed'), contactIds: z.array(IdSchema) }),
 ])
 export type CoreEvent = z.infer<typeof EventSchema>
 
@@ -177,7 +212,8 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   POST   /v1/imports                        (file bytes; ImportUploadOptions header) -> ImportResult
  *   POST   /v1/imports/preview                (file bytes; CsvPreviewRequest header) -> CsvPreviewResult (writes nothing)
  *   GET    /v1/imports                        (PagingQuery) -> ImportRunPage
- *   GET    /v1/imports/:id                    -> ImportRun
+ *   GET    /v1/imports/:id                    -> ImportHistoryItem
+ *   POST   /v1/imports/:id/undo               -> ImportHistoryItem (deletes what it added; twice does nothing more)
  *
  *   GET    /v1/bank-profiles                  (BankProfileQuery) -> BankProfileList
  *   GET    /v1/bank-profiles/:id              -> BankProfile
@@ -199,6 +235,36 @@ export type CoreEvent = z.infer<typeof EventSchema>
  *   POST   /v1/watch/retry                    -> WatchStatus
  *   POST   /v1/watch/waiting/:id/import       (ImportAnswers) -> ImportResult
  *   POST   /v1/watch/waiting/:id/preview      (CsvPreviewRequest) -> CsvPreviewResult (writes nothing)
+ *
+ *   GET    /v1/mail                           -> MailOverview
+ *   GET    /v1/mail/presets                   -> MailPresetList
+ *   POST   /v1/mail/sync                      -> 204 ("Sync now", every mailbox)
+ *   GET    /v1/settings/mail                  -> MailSettings
+ *   PATCH  /v1/settings/mail                  (MailSettingsPatch) -> MailSettings
+ *   GET    /v1/settings/importance            -> ImportanceSettings
+ *   PATCH  /v1/settings/importance            (ImportanceSettingsPatch) -> ImportanceSettings
+ *
+ *   GET    /v1/mailboxes                      -> MailboxList
+ *   POST   /v1/mailboxes                      (MailboxCreate) -> 201 MailboxSummary
+ *   PATCH  /v1/mailboxes/:id                  (MailboxPatch) -> MailboxSummary
+ *   DELETE /v1/mailboxes/:id?confirm=true     -> MailboxDeleted
+ *   POST   /v1/mailboxes/:id/sync             -> 204
+ *   POST   /v1/mail-sign-ins                  (MailSignInStart) -> 201 MailSignIn
+ *   GET    /v1/mail-sign-ins/:id              -> MailSignIn
+ *   DELETE /v1/mail-sign-ins/:id              -> MailSignIn (cancels it, unless it has just ended: see the state)
+ *
+ *   GET    /v1/emails                         (EmailQuery) -> EmailPage
+ *   GET    /v1/emails/:id                     -> EmailDetail
+ *   PATCH  /v1/emails/:id                     (EmailPatch) -> EmailSummary
+ *   POST   /v1/emails/:id/correction          (EmailCorrection) -> EmailSummary
+ *   POST   /v1/emails/:id/attachments/:index/import   (EmailStatementImport) -> ImportResult
+ *   POST   /v1/emails/:id/attachments/:index/preview  (EmailStatementPreview) -> CsvPreviewResult (writes nothing)
+ *   POST   /v1/emails/:id/attachments/:index/dismiss  -> EmailSummary
+ *
+ *   GET    /v1/contacts                       (ContactQuery) -> ContactList
+ *   POST   /v1/contacts                       (ContactPut) -> Contact
+ *   PATCH  /v1/contacts/:id                   (ContactPatch) -> Contact
+ *   DELETE /v1/contacts/:id                   -> 204
  */
 export const ROUTES = {
   status: `${API_PREFIX}/status`,
@@ -217,6 +283,7 @@ export const ROUTES = {
   imports: `${API_PREFIX}/imports`,
   importPreview: `${API_PREFIX}/imports/preview`,
   importRun: `${API_PREFIX}/imports/:id`,
+  importUndo: `${API_PREFIX}/imports/:id/undo`,
   bankProfiles: `${API_PREFIX}/bank-profiles`,
   /** A shipped profile's id holds a slash ("fr/example-bank"): it is passed as is, not encoded. */
   bankProfile: `${API_PREFIX}/bank-profiles/:id`,
@@ -232,6 +299,24 @@ export const ROUTES = {
   watchRetry: `${API_PREFIX}/watch/retry`,
   watchWaitingImport: `${API_PREFIX}/watch/waiting/:id/import`,
   watchWaitingPreview: `${API_PREFIX}/watch/waiting/:id/preview`,
+  mail: `${API_PREFIX}/mail`,
+  mailPresets: `${API_PREFIX}/mail/presets`,
+  mailSync: `${API_PREFIX}/mail/sync`,
+  mailSettings: `${API_PREFIX}/settings/mail`,
+  importanceSettings: `${API_PREFIX}/settings/importance`,
+  mailboxes: `${API_PREFIX}/mailboxes`,
+  mailbox: `${API_PREFIX}/mailboxes/:id`,
+  mailboxSync: `${API_PREFIX}/mailboxes/:id/sync`,
+  mailSignIns: `${API_PREFIX}/mail-sign-ins`,
+  mailSignIn: `${API_PREFIX}/mail-sign-ins/:id`,
+  emails: `${API_PREFIX}/emails`,
+  email: `${API_PREFIX}/emails/:id`,
+  emailCorrection: `${API_PREFIX}/emails/:id/correction`,
+  emailStatementImport: `${API_PREFIX}/emails/:id/attachments/:index/import`,
+  emailStatementPreview: `${API_PREFIX}/emails/:id/attachments/:index/preview`,
+  emailStatementDismiss: `${API_PREFIX}/emails/:id/attachments/:index/dismiss`,
+  contacts: `${API_PREFIX}/contacts`,
+  contact: `${API_PREFIX}/contacts/:id`,
 } as const
 
 /** Fills a route's `:name` parameters: routePath(ROUTES.account, { id }). */
@@ -274,4 +359,10 @@ export interface AideBridge extends AideBridgeInfo {
    * no update is ready. Takes no argument: the page cannot choose what is installed.
    */
   installUpdate?: () => Promise<boolean>
+  /**
+   * Opens the Microsoft page of a sign-in in the system's browser. Takes the sign-in's id: the
+   * shell asks the core for the address, and opens nothing but Microsoft's sign-in page. False
+   * when it did not open (the sign-in is over, or the core does not answer).
+   */
+  openMailSignIn?: (signInId: string) => Promise<boolean>
 }

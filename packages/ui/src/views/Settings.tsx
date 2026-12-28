@@ -9,10 +9,14 @@ import { useCore, type Connection } from '../lib/coreContext'
 import { useImporter } from '../lib/importer'
 import { useImportSettings, usePatchImportSettings } from '../lib/queries'
 import { useMoneyMode } from '../lib/moneyMode'
+import { useMailMode } from '../lib/mailMode'
 import { minorToDecimal } from '../lib/format'
 import { checkFolderInput, currencyChoices, downloadsSwitch, folderProblemFromCore, parseBuffer, type FolderProblem } from '../lib/settingsModel'
-import type { Intent } from '../lib/navigation'
+import { useMailboxes } from '../lib/mailQueries'
+import { mailboxesSummary } from '../lib/mailboxModel'
+import type { Go, Intent } from '../lib/navigation'
 import { LOCALES, MESSAGES } from '../i18n'
+import { MailboxesSection } from '../components/mail/MailboxesSection'
 import { Button } from '../components/ui/Button'
 import { Segmented } from '../components/ui/Segmented'
 import { Select } from '../components/ui/Select'
@@ -21,20 +25,23 @@ import { Switch } from '../components/ui/Switch'
 import { showToast } from '../components/ui/toastStore'
 
 /**
- * Settings (design: stage-2/Extras.dc.html, "Settings · Importing"): the import folders, then how
+ * Settings: the mailboxes (design: stage-3/Mailboxes.dc.html), which the header sums up once there
+ * are some, then the import folders (stage-2/Extras.dc.html, "Settings · Importing"), then how
  * money is shown, then language and theme. Each change applies at once; a folder change offers
  * Undo. Reachable from the navigation at every width, so preferences work on a phone too.
  */
-export function Settings({ intent }: { intent: Intent | null }) {
+export function Settings({ go, intent }: { go: Go; intent: Intent | null }) {
   const { t } = useTranslation()
+  const mailboxes = useMailboxes().data?.items ?? []
   return (
     <div className="view settings-view">
       <header className="page-head">
         <div>
           <h1>{t('settings.title')}</h1>
-          <p className="lede">{t('settings.lede')}</p>
+          <p className="lede">{mailboxes.length > 0 ? mailboxesSummary(t, mailboxes) : t('settings.lede')}</p>
         </div>
       </header>
+      <MailboxesSection startAdding={intent?.addMailbox === true} startAt={intent?.mailboxId} onInbox={() => go('inbox')} />
       <ImportingSection editFolder={intent?.editFolder === true} />
       <MoneySection />
       <DisplaySection />
@@ -400,12 +407,13 @@ function SourcesSection() {
   const { t } = useTranslation()
   const { connection } = useCore()
   const { mode } = useMoneyMode()
+  const { mode: mail } = useMailMode()
   const core = coreLine(connection, t)
   const agent = connection.kind === 'connected' && connection.status.agent
   const rows = [
     { label: t('sources.core'), value: core.text, hint: core.hint, state: core.live ? 'live' : 'off' },
     { label: t('sources.bank'), value: t(mode === 'live' ? 'sources.live' : mode === 'empty' ? 'sources.none' : 'sources.sample'), state: mode === 'live' ? 'live' : 'sample' },
-    { label: t('sources.email'), value: t('sources.sample'), state: 'sample' },
+    { label: t('sources.email'), value: t(mail === 'live' ? 'sources.mailboxes' : mail === 'sample' ? 'sources.sample' : 'sources.noMailbox'), state: mail === 'live' ? 'live' : 'sample' },
     { label: t('sources.agent'), value: t(agent ? 'sources.agentOn' : 'sources.agentOff'), state: agent ? 'live' : 'off' },
   ]
   return (

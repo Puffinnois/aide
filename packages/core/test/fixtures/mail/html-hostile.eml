@@ -1,0 +1,26 @@
+Message-ID: <hh@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Hostile HTML
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><head><script>EVILSCRIPT('<p>head</p>')</script></head><body onload="EVILSCRIPT()">
+<!-- COMMENTLEAK <p>x</p> --><!--> <![CDATA[CDATALEAK <b>]]>
+<p title="a > b">Votre compte est bloqu&eacute;.</p>
+<script>var a = "<\/script>"; <!-- <script>EVILSCRIPT()</script> EVILSCRIPT --></script >
+<noscript>NOSCRIPTLEAK<img src="https://pix.traceur.example/n.gif"></noscript>
+<svg><style>CSSLEAK{}</style><text>SVGLEAK</text></svg><template><p>TEMPLATELEAK</p></template>
+<iframe src="https://frame.traceur.example/">FRAMELEAK</iframe>
+<img src="https://pix.traceur.example/o.gif?id=1" width=1 height=1 alt="ALTLEAK">
+<div style="background:url(https://pix.traceur.example/bg.png)">Connectez-vous :
+<a href="https://connexion.pirate.example/login">https://www.banque.example/login</a>
+<a href="https://banque.example@pirate.example/x">Espace client</a>
+<a href="https://secure.banque.example/">banque.example</a>
+<a href="javascript:EVILSCRIPT()">ici</a> <a href="java&#115;cript:EVILSCRIPT()">l&agrave;</a>
+<a href="data:text/html,EVILSCRIPT">data</a> <a href="/relative">relatif</a>
+<a href="HTTPS://xn--bnque-esa.example/a b">facture.pdf</a></div>
+<p>&lt;script&gt;EntityTrick&lt;/script&gt; <<b>img src=x> &amp;lt;b&amp;gt; &#60;b&#62; &#0;&#x1F600;&#xD800;&#99999999;&#8364;&#128; &bogus; AT&T 1 < 2 &#7;</p>
+<p>De : Claire &lt;claire@cabinet.example&gt;</p>
+</body></html>

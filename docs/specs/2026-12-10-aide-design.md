@@ -10,7 +10,7 @@ It is open source and self-hosted. Each person runs their own copy with their ow
 
 ## 2. Principles
 
-1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, their chosen LLM provider, any connector they enable, the check for a new version of Aide (§12.1), and, only when the user's accounts use more than one currency, the European Central Bank's daily exchange rates (§7.8).
+1. **Local first.** All data lives in one encrypted database on the user's machine. The only outbound traffic is to the user's mail server, Microsoft's sign-in service when an Outlook mailbox signs in (§8.1), their chosen LLM provider, any connector they enable, the check for a new version of Aide (§12.1), and, only when the user's accounts use more than one currency, the European Central Bank's daily exchange rates (§7.8).
 2. **Code does the maths, the model does the language.** Money analysis is deterministic and uses no LLM. The model interprets text, judges importance, drafts, and answers questions.
 3. **Frugal by design.** The model runs when something new arrives or when the user asks, never on a loop. Every result is stored and never recomputed. A daily budget is enforced and visible.
 4. **Nothing consequential without approval.** Aide never moves money. Every outward action goes through an approval queue unless the user has raised the autonomy level for that specific capability.
@@ -370,12 +370,14 @@ Requested by the owner on 2026-12-11: an installed copy updates itself, so a new
 | Another local program calls the API | Loopback only, random port, per-launch token |
 | A malicious email instructs the model | §9.3: no tools in triage, approval for acting tools |
 | A malicious statement file | Parsers are pure data readers, size-limited, run in the utility process |
+| A malicious email as a file | Parsed as data within size, depth and part limits; shown as text only; no remote content is ever fetched; a link shows its real host and opens only on a click (§22) |
+| A mail password or sign-in is read from the database | Sealed again inside the encrypted database with a key derived from the database key; never returned by the API (§22) |
 | Data sent to the model provider | Minimal fields per task; account numbers and card numbers masked before sending; a local model is supported |
 | A rogue connector plugin | Plugins are opt-in npm packages the user installs; they receive only the connector API, not database access |
 | Supply chain | Lockfile, dependency review in CI, few dependencies in core |
 | Lost data | Daily encrypted backups; export of everything to JSON and CSV |
 
-No telemetry and no analytics. Aide makes two requests on its own: the update check of §12.1, which is always on, and the daily exchange-rate fetch of §7.8, made only when an account's currency differs from the display currency. Neither sends anything about the user.
+No telemetry and no analytics. Aide makes two requests on its own: the update check of §12.1, which is always on, and the daily exchange-rate fetch of §7.8, made only when an account's currency differs from the display currency. Neither sends anything about the user. A mailbox the user adds is contacted continuously, and only to read (§8.2); an Outlook mailbox also contacts `login.microsoftonline.com` to sign in and to renew its sign-in.
 
 ## 14. Interface
 
@@ -627,4 +629,39 @@ None of these has been checked on Windows: the uninstall cleanup and the app use
 
 - The interface bundle is about 1.08 MB (322 kB gzipped); it loads from disk.
 - Programs started from a Claude desktop session on Windows run inside its MSIX container, with their AppData writes redirected; start an app under test from the Start menu.
+
+## 22. Stage 3 as built
+
+Built 2026-12-21, against a scripted mail server and a scripted Microsoft token endpoint on the loopback address. The check on real Outlook and Gmail mailboxes (task 11 of the plan) is still to run, and the project's Microsoft application id is not registered yet, so no Outlook mailbox can be added until it is. The stage plan, with the owner's seven decisions, each task's acceptance checks and the orchestrator's review notes, is in `docs/plans/stage-3-email.md`; the approved screens are in `design/screens/stage-3/`.
+
+**Built**
+
+- The IMAP connector (`packages/core/src/mail/connector/`, on `imapflow`): implicit TLS or mandatory STARTTLS, TLS 1.2 at least, certificates always verified with no setting to turn that off. It only reads: the inbox is opened with `EXAMINE`, parts are fetched with `BODY.PEEK` and a size limit, a whole message is never fetched, and a test holds the commands to an allow-list. Presets for Gmail, Outlook, Fastmail and iCloud, and a manual server form.
+- Two sign-in modes (§8.1): a password or app password, and for Outlook OAuth 2 with PKCE through the system browser and a listener on the loopback address that lives for one sign-in. Only `IMAP.AccessAsUser.All` and `offline_access` are asked for, so the user types the address. The shell opens the browser only for a sign-in the core names, and only on Microsoft's exact authorize address.
+- Secrets (§5.3, decision 4): a `secrets` table in the encrypted database, each value sealed with AES-256-GCM under a key derived from the database key (HKDF-SHA-256, a label per purpose) and bound to its mailbox. No API route returns one; only the code that adds a mailbox and the connector can read them.
+- Message parsing (`mail/parse/`, on `postal-mime` for the MIME structure): limits on size, lines, headers, nesting and parts; HTML reduced to text by a tokenizer written for the purpose, which drops scripts, styles and hidden elements and never resolves anything; links kept only for http and https, with their real host and a flag when the label names another site.
+- Sync (§8.2): the last 30 days newest first, then IDLE with a full check every 15 minutes; exact resume from the UID validity and last UID; mail matched again after a UID validity change; messages removed from the inbox marked gone. A refused password or an expired sign-in is never retried by itself. One mailbox failing does not stop another.
+- Triage stages 0 and 1 (§8.3) as pure functions: bulk and automatic mail recognised from headers, sender rules by address or domain (always show, never show, bank), three category switches, and the user's correction of one message. Each result carries its stage and a reason code the interface puts into words. Mail nothing decides is shown as "not sorted" (decision 3). No model is called.
+- Statement attachments (§7.1 item 3, decision 5): imported like a watched file when the sender is marked as a bank, offered otherwise; never twice, from an email or a folder. Only such an attachment is ever downloaded. An import can now be undone (`import_runs.undone_at`), from the email or from Money.
+- The API (mailboxes, sign-ins, emails with keyset paging, contacts, importance, statements, the mail overview) and four events. Adding a mailbox tests the connection first and saves nothing on failure.
+- The interface: Mailboxes in Settings with the add dialog for both sign-in modes, the Inbox on real mail (Important, Not sorted, Filtered out with the reason, a text-only reader, sender rules, handled with undo), statement states, Today's mail parts, recent imports in Money. Sample mail shows only until the first mailbox exists. The prototype's mail state left browser storage (§19).
+- Migrations 005 (mail tables), 006 (import undo) and 007 (inline images).
+
+**Decided on the way**
+
+- Gmail uses an app password; Google's OAuth for full mail access needs a paid yearly assessment (decision 2).
+- Mail text is kept until the mailbox is removed, capped at 256 KiB a message (decision 6). Attachments are kept as names.
+- A domain rule covers its subdomains.
+- With only headers to go on, a newsletter and marketing mail cannot be told apart: both read "Newsletter" unless the mail is marked bulk with no list.
+- The Microsoft registration must allow work and personal accounts, because the sign-in goes through `/common`.
+- Today lists mail only from senders the user always shows or marked as a bank; unsorted mail is a count.
+
+**Not verified, or left open**
+
+- Nothing has run against a real provider: server names, the wording of refusals, IDLE behaviour, throttling, Microsoft's sign-in. Task 11 checks them.
+- Windows and macOS have not run this stage's code; CI does on the pull request.
+- A bank sender is recognised by its From address alone. The mail server's SPF and DKIM verdict is not read, so a forged address could get a statement imported; the import can be undone.
+- `feedback` rows, which keep a sender's address and the previous result, outlive their mailbox.
+- The parser reads `postal-mime`'s internal tree, since its public interface gives neither part numbers nor the raw parts; a test fails if an update moves it.
+- No screen reader was run. The repository still has no export or backup, so "secrets are absent from an export" has nothing to test until stage 5.
 

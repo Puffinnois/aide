@@ -1,12 +1,14 @@
-// The European Central Bank's daily reference rates (spec §7.8). This file holds the only
-// network request the core makes: one GET of a public, keyless XML file, through a fetch
-// function the caller injects (tests pass a fake; startCore passes none unless told to). Nothing
-// is sent but the request itself: no cookie, no identifier, no query string.
+// The European Central Bank's daily reference rates (spec §7.8). Besides the connection to the
+// user's own mail server and the Microsoft sign-in (mail/connector), this file holds the only
+// network request the core makes: one GET of a public, keyless XML file, through a fetch function the caller injects
+// (tests pass a fake; startCore passes none unless told to). Nothing is sent but the request
+// itself: no cookie, no identifier, no query string.
 //
 // The answer is read like any other untrusted file: size-limited, parsed by the core's own small
 // XML reader (which refuses document types and entities), and every rate is checked. A document
 // with one bad rate is refused whole, so the last good set stays in use.
 import { addDays, isIsoDate, RateSchema, type ExchangeRates } from '@aide/shared'
+import { readLimited } from '../../read-limited.js'
 import { children, parseMarkup, type Element } from '../parsers/markup.js'
 
 export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml'
@@ -64,40 +66,6 @@ export async function fetchEcbRates(fetchFn: FetchLike, today: string, options: 
     clearTimeout(timer)
     options.signal?.removeEventListener('abort', stop)
   }
-}
-
-/** The body as text, cut off past `limit` bytes; undefined when the stream fails. */
-async function readLimited(res: Response, limit: number): Promise<string | undefined | 'too-large'> {
-  const declared = Number(res.headers.get('content-length') ?? '0')
-  if (declared > limit) {
-    await res.body?.cancel().catch(() => undefined)
-    return 'too-large'
-  }
-  if (res.body === null) return ''
-  const reader = res.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > limit) {
-        await reader.cancel().catch(() => undefined)
-        return 'too-large'
-      }
-      chunks.push(value)
-    }
-  } catch {
-    return undefined
-  }
-  const bytes = new Uint8Array(size)
-  let at = 0
-  for (const c of chunks) {
-    bytes.set(c, at)
-    at += c.byteLength
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
 }
 
 const CURRENCY = /^[A-Z]{3}$/

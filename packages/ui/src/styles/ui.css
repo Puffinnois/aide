@@ -180,6 +180,7 @@
   /* Above the bottom bar and the Ask button. */
   .ui-toast-region { bottom: 132px; }
   .palette-foot { display: none; }
+  .ui-menu-item { min-height: var(--size-touch); }
   .ui-overlay { padding-top: var(--space-4); }
 }
 
@@ -279,3 +280,9 @@
 .ui-switch[data-selected] .ui-switch-thumb { transform: translateX(16px); background: var(--accent-ink); }
 .ui-switch[data-disabled], .ui-checkbox[data-disabled] { opacity: 0.45; cursor: default; }
 .field-error { margin-top: var(--space-2); font: var(--type-caption); color: var(--critical); }
+
+/* ---------- a link in a text ---------- */
+/* Inline, so that the icon follows the last word when the label wraps. */
+.text-link { color: var(--accent); border-radius: var(--radius-sm); }
+.text-link:hover { color: var(--text); }
+.text-link svg { vertical-align: -2px; }

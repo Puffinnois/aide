@@ -10,6 +10,14 @@ export interface Intent {
   balance?: boolean
   /** Settings: open the import folder field. */
   editFolder?: boolean
+  /** Settings: open the dialog that adds a mailbox. */
+  addMailbox?: boolean
+  /** Inbox: the email to open. */
+  emailId?: string
+  /** Inbox: list one mailbox's mail only. Settings: go to its row. */
+  mailboxId?: string
+  /** Inbox: open the importance settings. */
+  importance?: boolean
 }
 
 export type Go = (view: View, intent?: Intent) => void

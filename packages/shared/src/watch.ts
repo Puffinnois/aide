@@ -95,7 +95,7 @@ export type WatchStatus = z.infer<typeof WatchStatusSchema>
  * in the watcher's status (`watch.changed`), which lists it with the id to answer it with.
  */
 export const ImportSummarySchema = z.object({
-  source: z.enum(['upload', 'watched-folder']),
+  source: z.enum(['upload', 'watched-folder', 'email']),
   /** The file's name, as a label. */
   filename: z.string().nullable(),
   status: z.enum(['imported', 'needs-profile', 'needs-input', 'failed']),

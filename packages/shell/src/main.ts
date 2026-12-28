@@ -8,6 +8,7 @@ import { isAutostartEnabled, launchedAtLogin, setAutostart } from './autostart.j
 import { CoreProcess, CoreStartError, inheritedEnv, type CoreEndpoint } from './core-process.js'
 import { serveOpenImportFolder } from './import-folder.js'
 import { planSecret, rememberPassphraseMode } from './key-store.js'
+import { serveOpenMailSignIn } from './mail-sign-in.js'
 import { createMainWindow, serveBridge, showWindow } from './main-window.js'
 import { paths } from './paths.js'
 import { storePort, storedPort } from './port-store.js'
@@ -217,7 +218,9 @@ async function start(): Promise<void> {
       appVersion: app.getVersion(),
     },
   )
-  serveOpenImportFolder(() => endpoint && { apiBase: `http://127.0.0.1:${endpoint.port}`, token: endpoint.token })
+  const coreAddress = () => endpoint && { apiBase: `http://127.0.0.1:${endpoint.port}`, token: endpoint.token }
+  serveOpenImportFolder(coreAddress)
+  serveOpenMailSignIn(coreAddress)
 
   // At launch, then on a timer; only in an installed Windows app (updates.ts).
   const updates = serveUpdates({

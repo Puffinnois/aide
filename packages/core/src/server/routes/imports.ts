@@ -9,19 +9,20 @@ import {
   CsvPreviewRequestSchema,
   CsvPreviewResultSchema,
   IMPORT_OPTIONS_HEADER,
+  ImportHistoryItemSchema,
   ImportUploadOptionsSchema,
   ImportResultSchema,
   ImportRunPageSchema,
-  ImportRunSchema,
   PagingQuerySchema,
   ROUTES,
   type ImportUploadOptions,
 } from '@aide/shared'
 import type { Hono } from 'hono'
 import type { z } from 'zod'
+import type { MailQueries } from '../../mail/queries.js'
 import type { MoneyService } from '../../money/service.js'
 import type { ImportInput } from '../../money/service.js'
-import { badRequest, notFound, readId, readQuery, type Reply } from '../http.js'
+import { badRequest, notFound, outcomeError, readId, readQuery, type Reply } from '../http.js'
 
 function headerJson<S extends z.ZodType>(header: string | undefined, schema: S): { ok: true; options: z.infer<S> } | { ok: false; message: string } {
   let json: unknown
@@ -46,7 +47,7 @@ function uploadOptions(header: string | undefined): { ok: true; options: ImportU
   return headerJson(header, ImportUploadOptionsSchema)
 }
 
-export function importRoutes(app: Hono, money: MoneyService, reply: Reply): void {
+export function importRoutes(app: Hono, money: MoneyService, mail: Pick<MailQueries, 'withEmails'>, reply: Reply): void {
   // The column check's preview of an edited profile: the same bytes again, with the profile in
   // the options header (required). Nothing is written and no event is sent.
   app.post(ROUTES.importPreview, async (c) => {
@@ -75,7 +76,7 @@ export function importRoutes(app: Hono, money: MoneyService, reply: Reply): void
     if (!query.ok) return query.response
     const limit = query.data.limit ?? 100
     const offset = query.data.offset ?? 0
-    const items = money.stores.importRuns.list({ limit, offset })
+    const items = mail.withEmails(money.stores.importRuns.list({ limit, offset }))
     return reply(c, ImportRunPageSchema, { items, total: money.queries.importRunCount(), limit, offset })
   })
 
@@ -83,6 +84,15 @@ export function importRoutes(app: Hono, money: MoneyService, reply: Reply): void
     const id = readId(c)
     if (!id.ok) return id.response
     const run = money.stores.importRuns.get(id.data)
-    return run === undefined ? notFound(c) : reply(c, ImportRunSchema, run)
+    return run === undefined ? notFound(c) : reply(c, ImportHistoryItemSchema, mail.withEmails([run])[0] ?? run)
+  })
+
+  // Deletes what the import added. The run stays in the history, as undone.
+  app.post(ROUTES.importUndo, (c) => {
+    const id = readId(c)
+    if (!id.ok) return id.response
+    const outcome = money.undoImport(id.data)
+    // Its email offers the file again, and no longer names this run.
+    return outcome.ok ? reply(c, ImportHistoryItemSchema, { ...outcome.value, email: null }) : outcomeError(c, outcome)
   })
 }

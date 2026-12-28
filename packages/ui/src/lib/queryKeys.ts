@@ -1,6 +1,7 @@
-// Query keys for the money API. Every key starts with "money", then the area, so an event can
-// invalidate an area with its prefix: ['money', 'transactions'] matches every page and filter.
-import type { AlertParams, MerchantParams, Paging, RecurringParams, TransactionParams } from './core'
+// Query keys for the money and mail APIs. Every key starts with "money" or "mail", then the area,
+// so an event can invalidate an area with its prefix: ['money', 'transactions'] matches every page
+// and filter.
+import type { AlertParams, EmailParams, MerchantParams, Paging, RecurringParams, TransactionParams } from './core'
 
 export const moneyKeys = {
   all: ['money'] as const,
@@ -18,6 +19,19 @@ export const moneyKeys = {
   bankProfiles: () => ['money', 'bank-profiles'] as const,
   watch: () => ['money', 'watch'] as const,
   importSettings: () => ['money', 'import-settings'] as const,
+}
+
+export const mailKeys = {
+  all: ['mail'] as const,
+  overview: () => ['mail', 'overview'] as const,
+  mailboxes: () => ['mail', 'mailboxes'] as const,
+  presets: () => ['mail', 'presets'] as const,
+  settings: () => ['mail', 'settings'] as const,
+  importance: () => ['mail', 'importance'] as const,
+  /** A list with every page read so far; the cursor is the page's, not the key's. */
+  emails: (params: EmailParams = {}) => ['mail', 'emails', params] as const,
+  email: (emailId: string) => ['mail', 'email', emailId] as const,
+  contacts: (all = false) => ['mail', 'contacts', { all }] as const,
 }
 
 /**

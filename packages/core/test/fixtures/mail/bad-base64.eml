@@ -1,0 +1,17 @@
+Message-ID: <tb@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Truncated
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=x
+
+--x
+
+See the file.
+--x
+Content-Type: application/pdf; name=a.pdf
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgaW52*!ZW50ZWQ
+=JV

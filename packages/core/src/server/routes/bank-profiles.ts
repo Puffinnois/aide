@@ -6,11 +6,13 @@ import type { Context, Hono } from 'hono'
 import type { MoneyService } from '../../money/service.js'
 import { badRequest, notFound, outcomeError, readQuery, type Reply } from '../http.js'
 
-// A shipped id holds a slash ("fr/example-bank"): the parameter takes it, shaped as either id.
-const PATH = ROUTES.bankProfile.replace(':id', ':id{[a-z]{2}/[a-z0-9-]+|[0-9a-fA-F-]{36}}')
+// A shipped id holds a slash ("fr/example-bank"), so it is two parameters. One with a pattern that
+// takes a slash only works in one of Hono's two routers, and which is used depends on every other route.
+const PATHS = [ROUTES.bankProfile, ROUTES.bankProfile.replace(':id', ':country/:bank')]
 
 function profileId(c: Context): string | undefined {
-  const parsed = BankProfileIdSchema.safeParse(c.req.param('id'))
+  const { id, country, bank } = c.req.param() as Record<string, string | undefined>
+  const parsed = BankProfileIdSchema.safeParse(id ?? `${country}/${bank}`)
   return parsed.success ? parsed.data : undefined
 }
 
@@ -21,14 +23,14 @@ export function bankProfileRoutes(app: Hono, money: MoneyService, reply: Reply):
     return reply(c, BankProfileListSchema, { items: money.stores.bankProfiles.list(query.data.origin) })
   })
 
-  app.get(PATH, (c) => {
+  app.on('GET', PATHS, (c) => {
     const id = profileId(c)
     if (id === undefined) return badRequest(c, 'id: not a profile id')
     const profile = money.stores.bankProfiles.get(id)
     return profile === undefined ? notFound(c) : reply(c, BankProfileSchema, profile)
   })
 
-  app.delete(PATH, (c) => {
+  app.on('DELETE', PATHS, (c) => {
     const id = profileId(c)
     if (id === undefined) return badRequest(c, 'id: not a profile id')
     const outcome = money.deleteProfile(id)

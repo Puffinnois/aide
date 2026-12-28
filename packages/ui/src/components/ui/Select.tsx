@@ -27,16 +27,18 @@ export interface SelectProps {
   value: string
   onChange: (id: string) => void
   className?: string
+  isDisabled?: boolean
   /** Rendered before the value in the button. */
   icon?: ReactNode
 }
 
 /** One choice from a short list (display currency, language, a transaction's category). */
-export function Select({ label, options, value, onChange, className, icon, ...aria }: SelectProps) {
+export function Select({ label, options, value, onChange, className, isDisabled = false, icon, ...aria }: SelectProps) {
   return (
     <AriaSelect
       aria-label={aria['aria-label']}
       value={value}
+      isDisabled={isDisabled}
       onChange={(key: Key | null) => {
         if (key !== null) onChange(String(key))
       }}

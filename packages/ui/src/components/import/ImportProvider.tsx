@@ -50,7 +50,7 @@ const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? fa
  * The import flow for the whole window (design: stage-2/Import.dc.html): the drop target, the
  * file picker, the dialog that walks a file through the core's questions, and the files waiting
  * in the import folder. Each file is read in the renderer and sent to the core's upload route;
- * a waiting file is answered through its own route. Nothing is written until the core imports.
+ * a waiting file, or a statement attached to an email, is answered through its own route. Nothing is written until the core imports.
  */
 export function ImportProvider({ onSeeMoney, children }: { onSeeMoney: () => void; children: ReactNode }) {
   const { t } = useTranslation()
@@ -78,7 +78,9 @@ export function ImportProvider({ onSeeMoney, children }: { onSeeMoney: () => voi
         const result =
           current.source.kind === 'upload'
             ? await client.uploadImport(current.source.file, { ...(name !== '' && { filename: name }), ...(hasAnswers && { answers }) })
-            : await client.importWaiting(current.source.id, answers)
+            : current.source.kind === 'waiting'
+              ? await client.importWaiting(current.source.id, answers)
+              : await client.importStatement(current.source.emailId, current.source.index, { answers })
         step = stepFromResult(result)
         if (result.status === 'imported') void qc.invalidateQueries({ queryKey: moneyKeys.all })
       } catch (err) {
@@ -134,6 +136,11 @@ export function ImportProvider({ onSeeMoney, children }: { onSeeMoney: () => voi
   const openWaiting = useCallback((file: WaitingFile) => {
     runId.current++
     setFlow({ name: file.name, source: { kind: 'waiting', id: file.id }, answers: {}, step: stepFromResult(file.result), back: null })
+  }, [])
+
+  const openStatement = useCallback<Importer['openStatement']>(({ emailId, index, name, result }) => {
+    runId.current++
+    setFlow({ name, source: { kind: 'email', emailId, index }, answers: {}, step: stepFromResult(result), back: null })
   }, [])
 
   const close = useCallback(() => {
@@ -229,8 +236,8 @@ export function ImportProvider({ onSeeMoney, children }: { onSeeMoney: () => voi
   }, [bridge, t])
 
   const value = useMemo<Importer>(
-    () => ({ start, importFiles, openWaiting, waiting, waitingFiles, leave, folder: importSettings.data?.folder ?? null, openFolder }),
-    [start, importFiles, openWaiting, waiting, waitingFiles, leave, importSettings.data?.folder, openFolder],
+    () => ({ start, importFiles, openWaiting, openStatement, waiting, waitingFiles, leave, folder: importSettings.data?.folder ?? null, openFolder }),
+    [start, importFiles, openWaiting, openStatement, waiting, waitingFiles, leave, importSettings.data?.folder, openFolder],
   )
 
   const next = queue[0] ?? null

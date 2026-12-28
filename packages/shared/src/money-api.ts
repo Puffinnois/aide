@@ -35,6 +35,7 @@ import {
 } from './finance.js'
 import { CurrencySchema, MinorSchema } from './money.js'
 import { ExchangeRatesSchema } from './rates.js'
+import { MailAddressSchema } from './mail.js'
 
 const Count = z.number().int().nonnegative()
 
@@ -370,7 +371,17 @@ export const MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 /** Every other request body. */
 export const MAX_JSON_BODY_BYTES = 64 * 1024
 
-export const ImportRunPageSchema = pageOf(ImportRunSchema)
+/** A run of the import history. */
+export const ImportHistoryItemSchema = ImportRunSchema.extend({
+  /**
+   * The email the file came from. Null for a file from elsewhere, once the import is undone (the
+   * email then offers the file again), or once the mailbox is removed. The core always gives it.
+   */
+  email: z.strictObject({ id: IdSchema, from: MailAddressSchema }).nullable().optional(),
+})
+export type ImportHistoryItem = z.infer<typeof ImportHistoryItemSchema>
+
+export const ImportRunPageSchema = pageOf(ImportHistoryItemSchema)
 export type ImportRunPage = z.infer<typeof ImportRunPageSchema>
 
 // Bank profiles

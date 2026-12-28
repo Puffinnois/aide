@@ -138,6 +138,14 @@
 .category-list { max-height: 260px; overflow: auto; padding: 0; }
 .category-foot { border-top: 1px solid var(--line); padding-top: var(--space-2); }
 
+/* ---------- the import history ---------- */
+.imports-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.imports-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2-5) 0; border-top: 1px solid var(--line); }
+.imports-row:first-child { border-top: 0; }
+.imports-row > .grow { min-width: 0; overflow-wrap: anywhere; }
+.imports-row .settings-detail { max-width: none; }
+.imports-row .text-link { font: inherit; cursor: pointer; }
+
 /* ---------- widths ---------- */
 @media (max-width: 1020px) {
   .money-grid.forecast-row, .money-grid.halves { grid-template-columns: minmax(0, 1fr); }

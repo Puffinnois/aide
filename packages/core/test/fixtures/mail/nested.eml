@@ -1,0 +1,57 @@
+Message-ID: <nested@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Fwd: Plans
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=outer
+
+--outer
+Content-Type: multipart/related; boundary=rel
+
+--rel
+Content-Type: multipart/alternative; boundary=alt
+
+--alt
+Content-Type: text/plain
+
+The plans are attached, with the earlier message.
+--alt
+Content-Type: text/html
+
+<p>The plans are attached, with the earlier message. <img src="cid:logo@cabinet.example"></p>
+--alt--
+--rel
+Content-Type: image/png; name=logo.png
+Content-Transfer-Encoding: base64
+Content-ID: <logo@cabinet.example>
+Content-Disposition: inline; filename=logo.png
+
+iVBORw0KGgo=
+--rel--
+--outer
+Content-Type: message/rfc822
+
+From: Paul Exemple <paul@atelier.example>
+Subject: Earlier message
+Content-Type: multipart/mixed; boundary=inner
+
+--inner
+
+Text of the earlier message.
+--inner
+Content-Type: application/pdf; name=inside.pdf
+
+%PDF-fake
+--inner--
+--outer
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=UTF-8''plans%20%C3%A9tage.pdf
+
+JVBERi0xLjQgaW52ZW50ZWQ=
+--outer
+Content-Type: text/plain
+
+Sent from my invented phone.
+--outer--

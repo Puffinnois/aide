@@ -1,0 +1,10 @@
+Message-ID: <ut@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Unclosed
+MIME-Version: 1.0
+Content-Type: text/html
+
+<p>Before</p><style>p{CSSLEAK:red}
+<p>CSSLEAK

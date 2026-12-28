@@ -86,6 +86,7 @@ tokens = {
     {"name": "size-control", "value": "36px", "usage": "Height of a button, input, search field and select trigger; width of an icon-only button."},
     {"name": "size-control-sm", "value": "30px", "usage": "Height of a small button (rows, alerts, toasts, table actions); width of a small icon-only button."},
     {"name": "size-control-xs", "value": "24px", "usage": "Height of a text action set inline in a sentence or a table cell."},
+    {"name": "size-touch", "value": "44px", "usage": "Height of anything to press at phone width: a finger's width. The Inbox uses it below 760px."},
     {"name": "size-icon-tile", "value": "34px", "usage": "The square icon tile in front of an alert, and a sender avatar."},
     {"name": "size-sidebar", "value": "236px", "usage": "Width of the desktop sidebar."},
     {"name": "size-content", "value": "1180px", "usage": "Maximum width of a view's content column."},
@@ -136,6 +137,8 @@ Aide is a personal secretary that runs on the user's own computer. It reads thei
 - Sentence case everywhere, including buttons and headings. No exclamation marks, no emoji.
 - Amounts and dates are exact and formatted for the user's language: `€1,560.18` in English, `1 560,18 €` in French. Dates near today are relative ("Tomorrow", "In 3 days"); others are short ("Dec 10").
 - A button names what happens: "Remind me", "Mark as handled", "Dismiss". Never "OK" or "Submit".
+- A decision Aide made says why, in words: "Newsletter · it has an unsubscribe header". A code is never shown alone, and a reason is never cut short.
+- What did not happen is said too: "not downloaded", "so nothing was imported".
 - Say plainly when something is sample data, not sent, or projected. "Suggested reply (not sent)". "Projected".
 - Every string exists in English and French. French uses "vous".
 
@@ -165,7 +168,7 @@ Must be a token:
 - every colour (including the scrim and the avatar fills), radius, shadow, motion duration and easing;
 - every text size, weight and line height, through a type style (`--type-*`) or a `size-*` token;
 - spacing between and inside components, from the space scale (`space-1` … `space-9`, with half steps `space-1-5`, `space-2-5`, `space-3-5`);
-- the component dimensions that recur: control heights (`size-control`, `size-control-sm`, `size-control-xs`), the icon tile and avatar (`size-icon-tile`), the sidebar and content widths, chart text.
+- the component dimensions that recur: control heights (`size-control`, `size-control-sm`, `size-control-xs`, `size-touch`), the icon tile and avatar (`size-icon-tile`), the sidebar and content widths, chart text.
 
 May stay a literal number, because a token would name nothing reusable:
 - hairlines: borders, outlines, strokes, outline offsets and nudges of 1–3px;
@@ -181,15 +184,25 @@ A value used in a second component becomes a token.
 - Each view opens with the summary (a sentence, or stat tiles), then what needs action, then detail. Tables come last.
 - Cards use `radius-xl`, a `line` border and `shadow-card`. Do not nest a card in a card: nested blocks use `panel-2` or `accent-soft` with `radius-lg`.
 - Below 1020px grids collapse to one column. Below 760px the sidebar becomes a bottom bar and the side gutter is `space-4`.
+- A list with a reader: two columns side by side, the reader staying in view; below 1020px one screen at a time, with a back link above the reader and the focus returned to the row. Below 760px everything to press in it is `size-touch` (44px) high.
 - Lists are rows separated by `line`, not boxes. A row is: leading mark, text that can shrink, trailing value or time.
 
 ## States and motion
 
 - Hover is a `hover` wash. Selected is `accent-soft` with an inset 2px `accent` edge on rows.
 - Focus is a solid 2px `accent` outline, offset 2px, on every interactive element.
-- Handled or completed items stay visible at reduced emphasis; they do not vanish.
+- Handled or completed items stay visible at reduced emphasis; they do not vanish. An email marked as handled keeps its place, with the word "Handled", until the user leaves the Inbox.
+- Undo beats a confirmation. A dialog asks first only when the core cannot put things back: removing an account or a mailbox, undoing an import. It says what is deleted, what stays, and how to get it back.
 - Motion is short and functional: `motion-fast` (150ms) for hover, press, menus and toasts, `motion-panel` (300ms) for the assistant panel, a dialog and a view entering, both with `ease-out`. Honour `prefers-reduced-motion` by removing all of it.
 - Overlays: a modal dialog, the command palette and the assistant panel sit on a `scrim`; popovers, menus and tooltips do not.
+
+## What someone else wrote
+
+An email, a file name, a sender's name: content from outside is shown as text and nothing else.
+
+- Never markup, images or anything loaded from the sender. Paragraphs and line breaks are kept, long lines wrap.
+- A link shows its text and the site it really opens, and opens in the system's browser, on a click. When the text names another site than the link opens, it gets a "Check" pill and a sentence, on `warning-soft`.
+- It never sets the size of the interface: names truncate or wrap, and a toast shortens them.
 
 ## Charts
 
@@ -229,6 +242,8 @@ css = r'''
 .pill.critical { background: var(--critical-soft); color: var(--critical); }
 .pill.warning { background: var(--warning-soft); color: var(--warning); }
 .pill.info { background: var(--hover); color: var(--text-2); }
+.pill.good { background: var(--hover); color: var(--good); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
 .tag { font-size: 11.5px; color: var(--text-2); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 2px 9px; }
 
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); color: var(--text-2); font-size: 13px; background: transparent; }
@@ -261,14 +276,46 @@ css = r'''
 
 .mail-row { display: flex; gap: var(--space-3); padding: 13px 16px; border-top: 1px solid var(--line); text-align: left; width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; }
 .mail-row.selected { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.mail-row.handled { opacity: 0.55; }
+.mail-row.handled .mail-main, .mail-row.handled .avatar { opacity: 0.6; }
 .avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; color: #ffffff; font-size: 12px; font-weight: 650; }
 .mail-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
 .mail-top { display: flex; justify-content: space-between; gap: 10px; }
 .mail-top strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-top time { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.mail-subject { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mail-summary { color: var(--muted); font-size: 13px; }
+.mail-subject { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-detail { color: var(--text-2); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-detail.reason { white-space: normal; }
+.mail-group { margin: 0; padding: var(--space-3-5) var(--space-4) var(--space-1-5); font: var(--type-card-heading); color: var(--muted); }
+.mail-note { margin: 0; padding: 0 var(--space-4) var(--space-2-5); font: var(--type-caption); color: var(--muted); }
+
+.tabs { display: flex; gap: var(--space-1); padding: var(--space-2); }
+.tab { min-height: var(--size-control-sm); padding: 0 var(--space-2-5); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); font: var(--type-card-heading); }
+.tab span { color: var(--muted); margin-left: var(--space-1); }
+.tab.on { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.nested { background: var(--panel-2); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-3-5); font: var(--type-small); color: var(--text-2); }
+.nested.warning { background: var(--warning-soft); color: var(--text); }
+.nested.warning .pill { background: var(--panel); }
+.nested h3 { margin: 0 0 var(--space-1-5); font: var(--type-card-heading); color: var(--muted); }
+.nested p { margin: 0; max-width: 62ch; }
+.nested strong { color: var(--text); font-weight: 600; }
+.baseline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+.detail { font: var(--type-caption); color: var(--text-2); }
+.text-link { color: var(--accent); }
+.mismatch { padding: var(--space-2) var(--space-2-5); border-radius: var(--radius-sm); background: var(--warning-soft); margin-bottom: var(--space-1-5); }
+
+.reader-head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.reader-head h2 { margin: 0; font: var(--type-title); letter-spacing: var(--type-title-tracking); }
+.reader-head p { margin: 0; font: var(--type-small); color: var(--text-2); }
+.mail-text { max-width: 62ch; line-height: 1.6; }
+.mail-text p { margin: 0 0 var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.item-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.item-row:first-child { border-top: 0; }
+.item-row .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.provider-mark { display: grid; place-items: center; flex: none; width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-md); background: var(--panel-2); border: 1px solid var(--line); color: var(--text-2); font: var(--type-caption); font-weight: 650; }
+.progress { height: 6px; border-radius: var(--radius-pill); background: var(--panel-2); overflow: hidden; }
+.progress div { height: 100%; border-radius: inherit; background: var(--accent); }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; align-items: center; gap: 11px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
@@ -575,17 +622,139 @@ You provide a label (what the number is), the value (formatted for the user's lo
 Use tiles only at the top of a view where the figures are the summary; three or four at most. `.tile.warn` marks a figure below the user's safety buffer: the border and value turn `warning`, and the context line says when. Values use the `figure-sm` style in the display family.
 ''')
 
-preview("MailRow", "Lists", 232, '''
+preview("MailRow", "Mail", 470, '''
 <section class="card" style="padding:0;overflow:hidden;max-width:440px">
-  <button class="mail-row" style="border-top:0"><span class="avatar" style="background:#5b3a78">AI</span><span class="mail-main"><span class="mail-top"><strong>Aegis Insurance</strong><time>3h ago</time></span><span class="mail-subject">Payment unsuccessful: action needed</span><span class="mail-summary">Your home insurance premium failed to go through.</span></span></button>
-  <button class="mail-row selected"><span class="avatar" style="background:#7a3b3b">CR</span><span class="mail-main"><span class="mail-top"><strong>Camille Roy</strong><time>5h ago</time></span><span class="mail-subject">Two documents missing for your tax return</span><span class="mail-summary">Your accountant needs two documents by Friday.</span></span></button>
-  <button class="mail-row handled"><span class="avatar" style="background:#2f6b3a">LM</span><span class="mail-main"><span class="mail-top"><strong>Léa Martin</strong><time>7h ago</time></span><span class="mail-subject">Dinner Saturday?</span><span class="mail-summary">Invitation for Saturday at 19:30.</span></span></button>
+  <h2 class="mail-group">Important · 2</h2>
+  <button class="mail-row selected"><span class="avatar" style="background:var(--avatar-4)">CL</span><span class="mail-main"><span class="mail-top"><strong>Claire Lemaire</strong><time>09:12</time></span><span class="mail-subject">Two documents missing for your return</span><span class="mail-detail">Hello, I am finishing your file and I still need two documents</span></span></button>
+  <button class="mail-row"><span class="avatar" style="background:var(--avatar-1)">BR</span><span class="mail-main"><span class="mail-top"><strong>Banque Riveline</strong><time>Yesterday</time></span><span class="mail-subject">Your November statement is available</span><span class="mail-detail">Statement imported: 38 transactions</span></span></button>
+  <button class="mail-row handled"><span class="avatar" style="background:var(--avatar-5)">ÉD</span><span class="mail-main"><span class="mail-top"><strong>École des Tilleuls</strong><time>Dec 18</time></span><span class="mail-subject">School trip on January 14: form to return</span><span class="mail-detail">Handled</span></span></button>
+  <h2 class="mail-group" style="border-top:1px solid var(--line)">Not sorted · 14</h2>
+  <p class="mail-note">Aide has no model set up, so it cannot tell which of these matter. Newest first.</p>
+  <button class="mail-row"><span class="avatar" style="background:var(--avatar-7)">LC</span><span class="mail-main"><span class="mail-top"><strong>La Lettre du Canal</strong><time>07:00</time></span><span class="mail-subject">This week: the market moves to the quay</span><span class="mail-detail reason">Newsletter · it has an unsubscribe header</span></span></button>
 </section>''',
-"An email in a list: who, when, the subject, and Aide's one-line recap.",
+"An email in a list: who, when, the subject, and one more line. Rows sit under group headings.",
 '''
-You provide the sender name, a relative time, the subject and the recap. The avatar (`size-icon-tile`) shows the sender's initials in `avatar-ink` on one of `avatar-1` … `avatar-8`, picked by a hash of the name; each fill gives 4.5:1 or more.
+`components/mail/MailList.tsx`. The avatar (`size-icon-tile`) shows the sender's initials in `avatar-ink` on one of `avatar-1` … `avatar-8`, picked by a hash of the name; each fill gives 4.5:1 or more.
 
-States: default, selected (`accent-soft` with an inset `accent` edge) and handled (reduced emphasis, still listed). Sender and subject stay on one line and truncate; the recap may wrap to two lines. The whole row is one button that opens the email.
+The last line is what matters most: the first line of the message; what became of its statement; "Handled"; in the filtered-out list, the reason, which wraps rather than truncates. A recap goes there once a model writes one.
+
+States: default, selected (`accent-soft` with an inset `accent` edge) and handled (0.6 opacity and the word, still in its place). Sender, subject and first line truncate. The whole row is one button. A list is one stop of the Tab key: arrows, Home and End move, Enter opens and moves the focus to the reader, Escape comes back.
+
+A group heading gives its name and count ("Not sorted · 14"), a note when the group needs explaining, and "Show 11 more" at its end.
+''')
+
+preview("Tabs", "Navigation", 90, '''
+<div class="tabs"><button class="tab on">To read <span>17</span></button><button class="tab">Filtered out <span>42</span></button></div>''',
+"Two or three lists that share a place, each with its count.",
+'''
+Built on React Aria's `Tabs`, in `views/Inbox.tsx`. The selected tab has `accent-soft` and an underline in `accent`, so it is not told by colour alone. Use Segmented for two views of the same thing, tabs for two different lists.
+''')
+
+preview("MailReader", "Mail", 420, '''
+<article class="card stack" style="max-width:640px">
+  <div class="reader-head"><span class="avatar" style="background:var(--avatar-4)">CL</span><div style="flex:1;min-width:0"><h2>Two documents missing for your return</h2><p>Claire Lemaire · claire@cabinet-lemaire.example</p><p class="detail">Today at 09:12 · to your Outlook mailbox</p></div><span class="pill accent">Always shown</span></div>
+  <div class="row"><button class="btn primary small">Mark as handled</button><button class="btn small" aria-pressed="true" style="border-color:var(--accent);background:var(--accent-soft)">✓ Always show this sender</button><button class="btn ghost small">Never show</button></div>
+  <div class="mail-text"><p>Hello,</p><p>I am finishing your file and I still need two documents before Friday.</p><p>Kind regards,\nClaire Lemaire</p></div>
+  <p class="detail" style="margin:0">Shown as text. Aide never loads images or anything else from the sender, and does not mark this email as read in your mailbox.</p>
+</article>''',
+"One email, as text, with why it is where it is and what to do with it.",
+'''
+`components/mail/Reader.tsx`. In order: sender, date and mailbox with the triage pill; the reason banner, if any; a statement; the actions; the text; links; attachments; the closing note.
+
+The pill says in a word or two what decided ("Always shown", "Bank", "Newsletter", "Not sorted"): `accent` in the important group, neutral elsewhere. A rule that is on is a pressed button with a check. Below 760px the sender's rules are behind one "Sender…" menu. A rule that comes from the domain is said in a sentence, with a way to the settings, since the buttons speak of the address.
+''')
+
+preview("ReasonBanner", "Mail", 120, '''
+<div class="nested row" style="max-width:640px"><p style="flex:1 1 260px"><strong>Filtered out because it is a newsletter.</strong> The message carries an unsubscribe header, which only mailing lists send.</p><button class="btn small">Show it anyway</button><button class="btn ghost small">Always show this sender</button></div>''',
+"Why Aide decided something the user may disagree with, and the way back.",
+'''
+In the reader of a filtered or corrected email. The cause in bold, the evidence after it, then the two corrections: this one alone, and its sender from now on. Neutral, on `panel-2`: a filtered email is not a problem.
+''')
+
+preview("LinkList", "Mail", 170, '''
+<div class="nested" style="max-width:640px"><h3>Links in this message</h3>
+  <div class="mismatch baseline"><a class="text-link" href="#">https://www.banque-riveline.example</a><span class="detail">opens site-inconnu.example in your browser</span><span class="detail" style="flex-basis:100%"><span class="pill warning">Check</span> The text of this link names another site than the one it opens.</span></div>
+  <div class="baseline"><a class="text-link" href="#">Client area</a><span class="detail">opens espace.cabinet-lemaire.example in your browser</span></div>
+</div>''',
+"The links of a message, each with the site it really opens.",
+'''
+Links are taken out of the text and listed. Six at first, then "Show 12 more links". Only web addresses are ever links.
+''')
+
+preview("AttachmentRow", "Mail", 520, '''
+<div class="stack" style="max-width:640px">
+<div class="nested"><h3>Attachment</h3><div class="baseline"><strong>Mandate-2025-signed.pdf</strong><span class="detail">PDF, 184 KB · not downloaded, open it in your mail app</span></div></div>
+<div class="nested stack"><div class="baseline"><strong>Statement-4417-2026-11.ofx</strong><span class="detail">OFX, 31 KB · not downloaded yet</span></div><p>This attachment looks like a bank statement. Aide imports it only if you say so, because you have not marked this sender as a bank.</p><div class="row"><button class="btn primary small">Import this statement</button><button class="btn small">Import, and mark the sender as a bank</button><button class="btn ghost small">Not now</button></div></div>
+<div class="nested stack"><div class="baseline"><span class="pill good">Imported</span><strong>Releve-2026-11.csv</strong><span class="detail">CSV, 14 KB</span></div><p>38 transactions added to Current account, from Nov 1 to Nov 30.</p><div class="row"><button class="btn small">See them in Money</button><button class="btn ghost small">Undo this import</button></div></div>
+<div class="nested warning stack"><div class="baseline"><span class="pill warning">Check</span><strong>Releve-2026-12.csv</strong><span class="detail">CSV, 15 KB</span></div><p>Aide does not recognise the columns of this file, so nothing was imported.</p><div class="row"><button class="btn small">Check the columns</button><button class="btn ghost small">Skip this file</button></div></div>
+</div>''',
+"A file attached to an email: a name, unless it is a bank statement.",
+'''
+`components/mail/Reader.tsx` and `StatementCard.tsx`. A plain attachment is its name, kind and size, and says it was not downloaded. Images placed in the text are counted, not listed.
+
+A statement has a state: offered (no pill), on its way, imported (`good`), check and not imported (`warning-soft`), left out. Each says what happened and what can be done; one that needs an answer opens the import dialog at its question.
+''')
+
+preview("MailboxRow", "Mail", 250, '''
+<section class="card" style="max-width:720px">
+  <div class="item-row"><span class="provider-mark">O</span><div class="grow"><strong>camille.roux@outlook.example</strong> <span class="pill good">Up to date</span><div class="detail">Outlook, signed in with Microsoft · 312 emails kept</div></div><button class="btn small">Sync now</button><button class="btn ghost small">Remove</button></div>
+  <div class="item-row"><span class="provider-mark">G</span><div class="grow"><strong>camille.roux@gmail.example</strong> <span class="pill accent">Syncing</span><div class="detail">Reading the last 30 days, newest first: 320 of 870</div><div class="progress" style="max-width:420px;margin-top:var(--space-2)"><div style="width:37%"></div></div></div><button class="btn ghost small">Remove</button></div>
+  <div class="item-row"><span class="provider-mark">F</span><div class="grow"><strong>c.roux@fastmail.example</strong> <span class="pill warning">Sign-in needed</span><div class="detail">The server refused the app password, so nothing new has arrived since Dec 19.</div></div><button class="btn small">Enter a new app password</button><button class="btn ghost small">Remove</button></div>
+</section>''',
+"A connected mailbox: its address, its state in a pill, what the state means, and the one thing to do about it.",
+'''
+`components/mail/MailboxesSection.tsx`. States: up to date (`good`), syncing (`accent`), sign-in needed (`warning`), cannot connect (`critical`). The sentence says why, since when, and what stays. One action per state, then "Remove".
+
+The mark is the provider's initial, never its logo.
+''')
+
+preview("ProgressBar", "Feedback", 100, '''
+<div class="stack" style="max-width:420px"><div class="progress" role="progressbar" aria-valuenow="37" aria-label="First sync"><div style="width:37%"></div></div><p class="detail" style="margin:0">320 of 870 emails, newest first. You can already read what is here.</p></div>''',
+"How far something long has come, when the end is known.",
+'''
+Built on React Aria's `ProgressBar` (`components/ui/ProgressBar.tsx`). 6px, `accent` on `panel-2`, always with the figures in words beside it. Used for the first read of a mailbox, over what is already there. Unknown length: a sentence, no bar.
+''')
+
+preview("ProviderChoice", "Mail", 230, '''
+<div class="stack" style="max-width:520px;gap:var(--space-2)">
+  <div class="nested baseline" style="border:1px solid var(--accent);background:var(--accent-soft)"><strong style="flex:1">Outlook, Hotmail, Live</strong><span class="detail">Sign in with Microsoft</span></div>
+  <div class="nested baseline" style="border:1px solid var(--line-strong);background:none"><strong style="flex:1">Gmail</strong><span class="detail">App password</span></div>
+  <div class="nested baseline" style="border:1px solid var(--line-strong);background:none"><strong style="flex:1">Another provider</strong><span class="detail">Server and password</span></div>
+</div>''',
+"Where a mailbox is, and how its sign-in will go.",
+'''
+A ChoiceGroup in a column (`components/mail/AddMailboxDialog.tsx`): the provider by name, no logo, and on the right what it will ask for, so nobody starts without what they need.
+''')
+
+preview("SwitchCard", "Controls", 120, '''
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);max-width:480px">
+  <div class="nested"><span class="switch"><span class="switch-track"><span class="switch-thumb"></span></span><strong>Newsletters</strong></span><div class="detail">Filtered out · 23</div></div>
+  <div class="nested"><span class="switch on"><span class="switch-track"><span class="switch-thumb"></span></span><strong>Automated updates</strong></span><div class="detail">Shown, not sorted · 6</div></div>
+</div>''',
+"A switch with what it does now, and how much it concerns.",
+'''
+`components/mail/ImportanceCard.tsx`: a Switch with its name, and under it the state in words with a count ("Filtered out · 23"), on `panel-2`. Side by side while they fit, stacked below. It applies at once; the words change with it.
+''')
+
+preview("RuleRow", "Mail", 230, '''
+<section class="card" style="max-width:640px">
+  <div class="item-row"><div class="grow"><strong>claire@cabinet-lemaire.example</strong><div class="detail">Claire Lemaire</div></div><span class="pill accent">Always show</span><button class="btn ghost small">Remove rule</button></div>
+  <div class="item-row"><div class="grow"><strong>ecole-des-tilleuls.example</strong><div class="detail">Everyone at this domain</div></div><span class="pill accent">Always show</span><button class="btn ghost small">Remove rule</button></div>
+  <div class="item-row"><div class="grow"><strong>liste@rando38.example</strong><div class="detail">Forum Rando 38</div></div><span class="pill info">Never show</span><button class="btn ghost small">Remove rule</button></div>
+</section>''',
+"A rule the user set: what it is about, who that is, and what it says.",
+'''
+`components/mail/ImportanceCard.tsx`. The address or domain wraps, never truncates: it is what the rule matches. A sender can carry two rules ("Always show" and "Bank"). Removing takes one press and offers Undo.
+''')
+
+preview("ImportRow", "Lists", 160, '''
+<section class="card" style="max-width:640px">
+  <div class="item-row"><div class="grow"><strong>Releve-2026-11.csv</strong><div class="detail">38 added, 2 skipped · Current account · from an <a class="text-link" href="#">email from Banque Riveline</a>, Dec 20</div></div><button class="btn ghost small">Undo</button></div>
+  <div class="item-row"><div class="grow"><strong>statement.csv</strong><div class="detail">undone on Dec 14 · from the import folder, Dec 12</div></div></div>
+</section>''',
+"One import in the history: the file, what it added, where it came from.",
+'''
+`components/money/ImportsCard.tsx`. The source is a link when it is an email. "Undo" asks first: the core deletes what the import added. An undone import stays in the list and says so.
 ''')
 
 preview("ListRow", "Lists", 170, f'''
@@ -1012,6 +1181,6 @@ w("components/Cover/preview.html", f'''<!-- @dsCard height=288 -->
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 index = {"v": 3, "layout": "files", "createdOnFiles": {"v": 1, "at": now}, "title": "Aide", "namespace": "Aide",
          "libraries": [], "sections": {}, "groups": [], "assetGroups": {}, "blobs": {}, "docs": {"sections": []},
-         "lastChange": {"by": "Claude", "at": now, "via": "Claude Code", "note": "Stage 2: scrim, avatar, motion and size tokens; half steps in the space scale; the large text style; the rule on literal sizes; Table, Dialog, Menu, Select, Tooltip, Toast, Skeleton, CommandPalette, DropTarget, Segmented, ChoiceGroup, Checkbox, UpdateCard and EmptyState; Button, Pill and Sidebar brought in line with the stage 2 screens."}}
+         "lastChange": {"by": "Claude", "at": now, "via": "Claude Code", "note": "Stage 3: the touch size; MailRow with groups and reasons; Tabs, MailReader, ReasonBanner, LinkList, AttachmentRow, MailboxRow, ProgressBar, ProviderChoice, SwitchCard, RuleRow and ImportRow; rules on reasons, on what someone else wrote, on undo and confirmation, and on a list with a reader."}}
 w("design-system.json", json.dumps(index, indent=1) + "\n")
 print("ok")

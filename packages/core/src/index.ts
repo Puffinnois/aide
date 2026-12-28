@@ -7,9 +7,16 @@ import { createAdaptorServer } from '@hono/node-server'
 import { API_VERSION, type Status } from '@aide/shared'
 import { systemClock, type Clock } from './clock.js'
 import { migrate } from './db/migrate.js'
-import { openDatabase, type Db } from './db/open.js'
+import type { Db } from './db/open.js'
 import { CoreError } from './errors.js'
-import { DB_FILE, resolveDbKey, type KeySource } from './keys.js'
+import { openStorage, type KeySource } from './keys.js'
+import { connectMailbox, connectWithPassword, MailConnectorError, type ConnectMailbox } from './mail/connector/index.js'
+import { createMicrosoftSignIn, type MicrosoftSignInDeps, type TokenFetch } from './mail/connector/oauth/index.js'
+import { Mailboxes } from './mail/mailboxes.js'
+import { MailService } from './mail/service.js'
+import { createMailStores } from './mail/stores/index.js'
+import { SecretStore } from './mail/stores/secrets.js'
+import { MailSync, type MailSyncTuning, type Timers } from './mail/sync/index.js'
 import { loadShippedProfiles, repositoryProfilesDir, syncShippedProfiles } from './money/profiles/loader.js'
 import { MoneyService } from './money/service.js'
 import type { FetchLike } from './money/rates/ecb.js'
@@ -26,6 +33,24 @@ export { type Clock } from './clock.js'
 export { CoreError, type CoreErrorCode } from './errors.js'
 export { type WatcherTiming } from './money/watch/watcher.js'
 export { type FetchLike } from './money/rates/ecb.js'
+export { type ConnectMailbox } from './mail/connector/index.js'
+export { type TokenFetch } from './mail/connector/oauth/index.js'
+export { type MailSyncTuning, type Timers } from './mail/sync/index.js'
+
+/** For tests: each has the real thing as its default. */
+export interface MailOptions {
+  /** How to reach a mail server. A test's trusts its own certificate authority. */
+  connectMailbox?: ConnectMailbox
+  /** The longest a connection may take when a mailbox is added or changed. */
+  connectionTestMs?: number
+  tuning?: Partial<MailSyncTuning>
+  /** Every wait of the sync. */
+  timers?: Timers
+  /** From 0 to 1: spreads the retries. */
+  random?: () => number
+  /** Microsoft's addresses and the application id. */
+  microsoft?: Pick<MicrosoftSignInDeps, 'endpoints' | 'shippedApplicationId'>
+}
 
 export interface CoreOptions {
   dataDir: string
@@ -49,11 +74,17 @@ export interface CoreOptions {
    */
   downloadsFolder?: string | null
   /**
-   * How to fetch the daily exchange rates (spec §7.8), the core's only network request. Null or
-   * absent: never fetch, and combined totals leave other currencies out. The process entry
+   * How to fetch the daily exchange rates (spec §7.8), and nothing else. Null or absent: never fetch, and combined totals leave other currencies out. The process entry
    * passes the global fetch; tests pass a fake.
    */
   fetch?: FetchLike | null
+  /**
+   * How to post to Microsoft's sign-in, for the Outlook mailboxes, and nothing else. Null or
+   * absent: never, and those mailboxes cannot connect. The process entry passes the global fetch.
+   */
+  microsoftFetch?: TokenFetch | null
+  /** false: never connect to a mail server, whatever mailboxes there are, and add none. */
+  mail?: false | MailOptions
   /**
    * The shipped bank profiles (profiles/<country>/<bank>.json). Default: the repository's folder,
    * for development; a packaged app passes its resource folder. Null loads none.
@@ -83,14 +114,7 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
   const token = options.token ?? generateToken()
 
   mkdirSync(options.dataDir, { recursive: true, mode: 0o700 })
-  const key = await resolveDbKey(options.dataDir, keySource)
-  const db = (() => {
-    try {
-      return openDatabase(join(options.dataDir, DB_FILE), key)
-    } finally {
-      key.fill(0)
-    }
-  })()
+  const { db, secretKeys } = await openStorage(options.dataDir, keySource)
 
   const log = options.log ?? ((line: string) => void process.stderr.write(`[aide-core] ${line}\n`))
   const clock = options.clock ?? systemClock
@@ -153,6 +177,68 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     })
     stops.push(() => watch.stop())
 
+    const mail = options.mail === false ? {} : (options.mail ?? {})
+    const mailStores = createMailStores(db)
+    // Never given to a route: only what signs in reads a secret, and only what saves a sign-in writes one.
+    const secrets = new SecretStore(db, secretKeys)
+    const connect: ConnectMailbox =
+      options.mail === false ? () => Promise.reject(new MailConnectorError('unreachable', 'not-connected')) : (mail.connectMailbox ?? connectMailbox)
+    const outlook = createMicrosoftSignIn({
+      db,
+      stores: mailStores,
+      secrets,
+      connect,
+      fetch: options.microsoftFetch ?? (() => Promise.reject(new Error('No request to Microsoft allowed'))),
+      clock,
+      log,
+      onSignedIn: (mailboxId) => mailSync.restart(mailboxId),
+      ...mail.microsoft,
+    })
+    stops.push(() => outlook.stop())
+    const mailService = new MailService({
+      db,
+      stores: mailStores,
+      money,
+      clock,
+      withConnection: (mailboxId, borrow) => mailSync.withConnection(mailboxId, borrow),
+      emit: (event) => events.broadcast(event),
+      log,
+    })
+    const mailSync: MailSync = new MailSync({
+      db,
+      stores: mailStores,
+      connect: (mailbox, rest) => (mailbox.signInMode === 'oauth' ? outlook.connect(mailbox, rest) : connectWithPassword(connect, secrets, mailbox, rest)),
+      allowed: options.mail !== false,
+      clock,
+      emit: (event) => {
+        events.broadcast(event)
+        mailService.follow(event)
+      },
+      onStored: mailService.onStored,
+      log,
+      ...(mail.tuning !== undefined && { tuning: mail.tuning }),
+      ...(mail.timers !== undefined && { timers: mail.timers }),
+      ...(mail.random !== undefined && { random: mail.random }),
+    })
+    // Stopped before the sign-in it takes its tokens from. A statement being fetched ends with the sync.
+    stops.push(async () => {
+      await Promise.all([mailService.stop(), mailSync.stop()])
+    })
+    const mailboxes = new Mailboxes({
+      db,
+      stores: mailStores,
+      secrets,
+      connect,
+      outlook,
+      sync: mailSync,
+      onRemoved: (mailboxId) => mailService.mailboxRemoved(mailboxId),
+      clock,
+      emit: (event) => events.broadcast(event),
+      log,
+      ...(mail.connectionTestMs !== undefined && { testMs: mail.connectionTestMs }),
+    })
+    stops.push(() => mailboxes.stop())
+
     // ...and again whenever the local date changes. Unref'd: it never keeps the process alive.
     // The same tick is when exchange rates are fetched once due (a new day, or an hour after a
     // failure): the check is a small read, and nothing is fetched unless a currency needs it.
@@ -179,6 +265,8 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
         ...(options.uiDir !== undefined && { uiDir: options.uiDir }),
         money,
         watch,
+        mail: mailService,
+        mailboxes,
         log,
       },
       events,
@@ -187,21 +275,28 @@ export async function startCore(options: CoreOptions): Promise<CoreHandle> {
     injectWebSocket(server)
     port = await listen(server, options.port ?? 0)
     watch.start()
+    mailService.start()
+    mailSync.start()
     void rates.refreshIfDue()
 
     let closing: Promise<void> | undefined
     const close = () =>
       (closing ??= (async () => {
-        // The watcher and the timer first: the file being imported finishes, nothing starts after.
+        // The watcher, the mail sync and the timer first: the file being imported finishes, nothing starts after.
         await stopAll(stops, log)
         await new Promise<void>((resolve, reject) => {
           closeClients()
+          // A request answered just now (a mailbox being tried when Aide quits) leaves its
+          // connection open for seconds: looked at again until none is.
+          const closeIdle = () => void (server instanceof Server && server.closeIdleConnections())
+          const again = setInterval(closeIdle, 50)
           server.close((err) => {
+            clearInterval(again)
             db.close()
             if (err) reject(err)
             else resolve()
           })
-          if (server instanceof Server) server.closeIdleConnections()
+          closeIdle()
         })
       })())
 

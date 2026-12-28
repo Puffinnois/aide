@@ -1,0 +1,26 @@
+Message-ID: <alt@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Two documents missing
+Cc: "Exemple, Paul" <paul@atelier.example>, support@cabinet.example
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+This is a message in several parts.
+--b1
+Content-Type: text/plain; charset=utf-8
+
+Hello Camille,
+
+I still need two documents, see https://espace.cabinet.example/docs?a=1.
+
+> Quoted earlier line
+
+-- 
+Claire
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Hello Camille,</p><p>I still need two documents, see <a href="https://espace.cabinet.example/docs?a=1">your client area</a>.</p></body></html>
+--b1--

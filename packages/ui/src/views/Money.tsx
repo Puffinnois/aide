@@ -20,6 +20,7 @@ import { AccountsCard } from '../components/money/AccountsCard'
 import { BalanceDialog } from '../components/money/BalanceDialog'
 import { EstimateCard } from '../components/money/EstimateCard'
 import { RecurringCard } from '../components/money/RecurringCard'
+import { ImportsCard } from '../components/money/ImportsCard'
 import { TransactionsCard } from '../components/money/TransactionsCard'
 import { WaitingFilesCard } from '../components/money/WaitingFilesCard'
 import { EmptyMoney } from '../components/money/EmptyMoney'
@@ -29,7 +30,7 @@ import type { Go, Intent } from '../lib/navigation'
 
 /**
  * Money (design: stage-2/Main.dc.html): the summary, what needs a look, the forecast and the
- * accounts, the monthly estimate and the recurring payments, then the transactions. One
+ * accounts, the monthly estimate and the recurring payments, the transactions, then the imports. One
  * rendering path for live and sample data (lib/moneyData); before the first import, the empty
  * state (Empty.dc.html). While the mode is not known, the view's own shapes show.
  */
@@ -91,6 +92,8 @@ function MoneyView({ go, txAccount }: { go: Go; txAccount: string | undefined })
       </div>
 
       {items ? <TransactionsCard accounts={items} today={today} initialAccountId={txAccount} /> : <TransactionsSkeleton />}
+
+      {!sample && items && <ImportsCard accountNames={names} go={go} />}
 
       <BalanceDialog
         account={balanceFor}

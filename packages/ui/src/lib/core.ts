@@ -11,16 +11,29 @@ import {
   AUTH_SCHEME,
   BankProfileListSchema,
   CombinedEstimateResponseSchema,
+  ContactListSchema,
+  ContactSchema,
   CsvPreviewResultSchema,
+  EmailDetailSchema,
+  EmailPageSchema,
+  EmailSummarySchema,
   ErrorSchema,
   EstimateResponseSchema,
   EventSchema,
   ForecastResponseSchema,
+  ImportanceSettingsSchema,
   IMPORT_OPTIONS_HEADER,
+  ImportHistoryItemSchema,
   ImportResultSchema,
   ImportRunPageSchema,
-  ImportRunSchema,
   ImportSettingsSchema,
+  MailboxDeletedSchema,
+  MailboxListSchema,
+  MailboxSummarySchema,
+  MailOverviewSchema,
+  MailPresetListSchema,
+  MailSettingsSchema,
+  MailSignInSchema,
   ManualBalanceResultSchema,
   MerchantDetachedSchema,
   MerchantPageSchema,
@@ -42,11 +55,20 @@ import {
   type AlertStatus,
   type BankProfileOrigin,
   type Category,
+  type ContactPatch,
+  type ContactPut,
   type CoreEvent,
   type CsvPreviewRequest,
+  type EmailCorrection,
+  type EmailStatementImport,
+  type ImportanceSettingsPatch,
   type ImportAnswers,
   type ImportSettingsPatch,
   type ImportUploadOptions,
+  type MailboxCreate,
+  type MailboxPatch,
+  type MailSettingsPatch,
+  type MailSignInStart,
   type ManualBalance,
   type MerchantPatch,
   type RecurringPatch,
@@ -55,6 +77,7 @@ import {
   type SettingsPatch,
   type Status,
   type TransactionPatch,
+  type TriageGroup,
 } from '@aide/shared'
 
 declare global {
@@ -91,6 +114,11 @@ interface Parser<T> {
   safeParse(data: unknown): { success: true; data: T } | { success: false; error: { message: string } }
 }
 
+/** For the routes that answer 204. */
+const Nothing: Parser<void> = {
+  safeParse: (data) => (data === undefined ? { success: true, data: undefined } : { success: false, error: { message: 'Expected no content' } }),
+}
+
 // Query parameters as the interface holds them. The core's schemas read strings
 // (TransactionQuerySchema and the others); `toQuery` writes them.
 export interface Paging {
@@ -122,6 +150,14 @@ export interface MerchantParams extends Paging {
   category?: Category
   uncategorised?: boolean
   accountId?: string
+}
+export interface EmailParams {
+  group?: TriageGroup
+  status?: 'open' | 'handled'
+  mailboxId?: string
+  /** Received at this moment or later (MailOverview.filteredSince). */
+  since?: string
+  limit?: number
 }
 
 type QueryValue = string | number | boolean | readonly string[] | undefined
@@ -163,6 +199,9 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
   const maxDelay = options.maxDelay ?? 15_000
   const base = endpoint.apiBase.replace(/\/+$/, '')
 
+  /** The caller gave up (a dialog closed, "Cancel"): not a problem to report. */
+  const aborted = (init: RequestInit) => new CoreError('aborted', `Given up: ${init.method ?? 'GET'}`)
+
   async function request<T>(path: string, schema: Parser<T>, init: RequestInit = {}): Promise<T> {
     let res: Response
     try {
@@ -171,9 +210,11 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
         headers: { ...init.headers, authorization: `${AUTH_SCHEME} ${endpoint.token}` },
       })
     } catch (err) {
+      if (init.signal?.aborted) throw aborted(init)
       throw new CoreError('unreachable', err instanceof Error ? err.message : String(err))
     }
     const body: unknown = await res.json().catch(() => undefined)
+    if (init.signal?.aborted) throw aborted(init)
     if (!res.ok) {
       const parsed = ErrorSchema.safeParse(body)
       if (parsed.success) throw new CoreError(parsed.data.error.code, parsed.data.error.message)
@@ -190,6 +231,7 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
     body: JSON.stringify(body),
   })
   const id = (route: string, value: string) => routePath(route, { id: value })
+  const attachment = (route: string, emailId: string, index: number) => routePath(route, { id: emailId, index: String(index) })
 
   return {
     getStatus: (): Promise<Status> => request(ROUTES.status, StatusSchema),
@@ -242,7 +284,9 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
         body: file,
       }),
     listImports: (params: Paging = {}) => request(ROUTES.imports + toQuery({ ...params }), ImportRunPageSchema),
-    getImport: (runId: string) => request(id(ROUTES.importRun, runId), ImportRunSchema),
+    getImport: (runId: string) => request(id(ROUTES.importRun, runId), ImportHistoryItemSchema),
+    /** Deletes what an import added. The email it came from, if any, offers the file again. */
+    undoImport: (runId: string) => request(id(ROUTES.importUndo, runId), ImportHistoryItemSchema, { method: 'POST' }),
     listBankProfiles: (origin?: BankProfileOrigin) =>
       request(ROUTES.bankProfiles + toQuery({ origin }), BankProfileListSchema),
 
@@ -273,6 +317,54 @@ export function createCoreClient(endpoint: CoreEndpoint, options: CoreClientOpti
     /** A waiting file read with an edited profile, for the column check. Nothing is imported or moved. */
     previewWaiting: (waitingId: string, body: CsvPreviewRequest) =>
       request(id(ROUTES.watchWaitingPreview, waitingId), CsvPreviewResultSchema, json('POST', body)),
+
+    // Mail
+    getMail: () => request(ROUTES.mail, MailOverviewSchema),
+    /** "Sync now" for every mailbox. */
+    syncMail: () => request(ROUTES.mailSync, Nothing, { method: 'POST' }),
+    getMailSettings: () => request(ROUTES.mailSettings, MailSettingsSchema),
+    patchMailSettings: (patch: MailSettingsPatch) => request(ROUTES.mailSettings, MailSettingsSchema, json('PATCH', patch)),
+    getImportance: () => request(ROUTES.importanceSettings, ImportanceSettingsSchema),
+    patchImportance: (patch: ImportanceSettingsPatch) => request(ROUTES.importanceSettings, ImportanceSettingsSchema, json('PATCH', patch)),
+
+    // Mailboxes
+    listMailPresets: () => request(ROUTES.mailPresets, MailPresetListSchema),
+    listMailboxes: () => request(ROUTES.mailboxes, MailboxListSchema),
+    /** Connects first, which can take 30 s. Aborted, it saves nothing. */
+    addMailbox: (body: MailboxCreate, signal?: AbortSignal) => request(ROUTES.mailboxes, MailboxSummarySchema, { ...json('POST', body), signal }),
+    /** With a password, connects first, as addMailbox does. */
+    patchMailbox: (mailboxId: string, patch: MailboxPatch, signal?: AbortSignal) =>
+      request(id(ROUTES.mailbox, mailboxId), MailboxSummarySchema, { ...json('PATCH', patch), signal }),
+    /** Deletes the mailbox and the mail kept from it; the core has no undo, so the confirmation is explicit. */
+    deleteMailbox: (mailboxId: string) =>
+      request(id(ROUTES.mailbox, mailboxId) + toQuery({ confirm: 'true' }), MailboxDeletedSchema, { method: 'DELETE' }),
+    syncMailbox: (mailboxId: string) => request(id(ROUTES.mailboxSync, mailboxId), Nothing, { method: 'POST' }),
+    /** The Microsoft sign-in: start it, open its page in the browser, then ask for its state until it ends. */
+    startMailSignIn: (body: MailSignInStart) => request(ROUTES.mailSignIns, MailSignInSchema, json('POST', body)),
+    getMailSignIn: (signInId: string) => request(id(ROUTES.mailSignIn, signInId), MailSignInSchema),
+    /** Answers with its state, which is not `cancelled` if it had just ended. */
+    cancelMailSignIn: (signInId: string) => request(id(ROUTES.mailSignIn, signInId), MailSignInSchema, { method: 'DELETE' }),
+
+    // Emails and their statements
+    listEmails: (params: EmailParams & { cursor?: string } = {}) => request(ROUTES.emails + toQuery({ ...params }), EmailPageSchema),
+    getEmail: (emailId: string) => request(id(ROUTES.email, emailId), EmailDetailSchema),
+    setEmailHandled: (emailId: string, handled: boolean) => request(id(ROUTES.email, emailId), EmailSummarySchema, json('PATCH', { handled })),
+    correctEmail: (emailId: string, action: EmailCorrection['action']) =>
+      request(id(ROUTES.emailCorrection, emailId), EmailSummarySchema, json('POST', { action })),
+    importStatement: (emailId: string, index: number, body: EmailStatementImport = {}) =>
+      request(attachment(ROUTES.emailStatementImport, emailId, index), ImportResultSchema, json('POST', body)),
+    /** Reads the statement with an edited profile, for the column check. Writes nothing. */
+    previewStatement: (emailId: string, index: number, body: CsvPreviewRequest) =>
+      request(attachment(ROUTES.emailStatementPreview, emailId, index), CsvPreviewResultSchema, json('POST', body)),
+    dismissStatement: (emailId: string, index: number) =>
+      request(attachment(ROUTES.emailStatementDismiss, emailId, index), EmailSummarySchema, { method: 'POST' }),
+
+    // Senders and their rules
+    /** The contacts with a rule, or every one. */
+    listContacts: (all = false) => request(ROUTES.contacts + toQuery({ all: all || undefined }), ContactListSchema),
+    putContact: (body: ContactPut) => request(ROUTES.contacts, ContactSchema, json('POST', body)),
+    patchContact: (contactId: string, patch: ContactPatch) => request(id(ROUTES.contact, contactId), ContactSchema, json('PATCH', patch)),
+    deleteContact: (contactId: string) => request(id(ROUTES.contact, contactId), Nothing, { method: 'DELETE' }),
 
     /** Keeps an event stream open, reconnecting with exponential backoff. Returns an unsubscribe function. */
     subscribe({ onEvent, onState }: SubscribeOptions): () => void {

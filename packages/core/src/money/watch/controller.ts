@@ -36,6 +36,7 @@ export class WatchController {
     this.watcher = new FolderWatcher({
       importFile: (bytes, input) => money.importFile(bytes, input),
       alreadyImported: (hash) => money.alreadyImported(hash),
+      wasUndone: (hash) => money.wasUndone(hash),
       stillNeedsProfile: (bytes, hash) => money.stillNeedsProfile(bytes, hash),
       profiles: () => money.stores.bankProfiles.list(),
       now: () => clock.now(),

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bell, Command, Inbox as InboxIcon, LayoutDashboard, Settings as SettingsIcon, Sparkles, Wallet } from 'lucide-react'
+import { Bell, Command, Inbox as InboxIcon, LayoutDashboard, Settings as SettingsIcon, Sparkles, Wallet, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { I18nProvider } from 'react-aria-components'
 import { useStore } from './lib/store'
+import { useCore } from './lib/coreContext'
 import { useSettings } from './lib/settings'
 import { useMoneyMode } from './lib/moneyMode'
+import { useMailMode } from './lib/mailMode'
+import { useMailboxList, useMailSummary } from './lib/mailData'
+import { useSyncNow } from './lib/mailQueries'
 import { useAccounts, useAlerts } from './lib/queries'
 import { MONEY_ALERT_PARAMS, useLabelledAccounts } from './lib/moneyData'
 import { openAlertCount } from './lib/todayModel'
@@ -20,19 +24,23 @@ import { Assistant } from './components/Assistant'
 import { CommandPalette } from './components/CommandPalette'
 import { ImportProvider } from './components/import/ImportProvider'
 import { MoneyModeProvider } from './components/MoneyModeProvider'
+import { MailModeProvider } from './components/MailModeProvider'
 import { useImporter } from './lib/importer'
 import { CoreProblem } from './components/CoreProblem'
 import { UpdateCard } from './components/UpdateCard'
 import { useUpdate } from './lib/update'
 import { Button } from './components/ui/Button'
 import { Toasts } from './components/ui/Toast'
+import { showToast } from './components/ui/toastStore'
 
 export type { View }
 
 export default function App() {
   return (
     <MoneyModeProvider>
-      <Shell />
+      <MailModeProvider>
+        <Shell />
+      </MailModeProvider>
     </MoneyModeProvider>
   )
 }
@@ -41,12 +49,12 @@ function Shell() {
   const s = useStore()
   const { settings, update } = useSettings()
   const { mode } = useMoneyMode()
+  const { mode: mailMode } = useMailMode()
   const { t } = useTranslation()
   const [view, setView] = useState<View>('today')
   const [intent, setIntent] = useState<Intent | null>(null)
   // Bumped on every navigation: a view opened twice with different intents starts afresh.
   const [visit, setVisit] = useState(0)
-  const [emailId, setEmailId] = useState<string | null>(null)
   const [assistant, setAssistant] = useState(false)
   const [palette, setPalette] = useState(false)
   const appUpdate = useUpdate()
@@ -78,14 +86,15 @@ function Shell() {
   // The Money badge counts the open alerts Money lists: the core's on live data, the sample's otherwise.
   const liveAlerts = useAlerts(MONEY_ALERT_PARAMS)
   const moneyBadge = mode === 'live' ? openAlertCount(liveAlerts.data?.items ?? []) : mode === 'sample' ? s.alerts.length : 0
-  const openMail = s.important.filter((e) => !s.handled.includes(e.id)).length
+  // Mail from the senders the user always shows, still to read.
+  const openMail = useMailSummary()?.toRead.important ?? 0
   const openReminders = s.reminders.filter((r) => !r.done).length
-  const nav = [
-    { id: 'today' as const, label: t('nav.today'), icon: LayoutDashboard, badge: 0 },
-    { id: 'inbox' as const, label: t('nav.inbox'), icon: InboxIcon, badge: openMail, note: t('nav.sampleNote') },
-    { id: 'money' as const, label: t('nav.money'), icon: Wallet, badge: moneyBadge },
-    { id: 'reminders' as const, label: t('nav.reminders'), icon: Bell, badge: openReminders },
-    { id: 'settings' as const, label: t('nav.settings'), icon: SettingsIcon, badge: 0 },
+  const nav: { id: View; label: string; icon: LucideIcon; badge: number; badgeText?: string; note?: string }[] = [
+    { id: 'today', label: t('nav.today'), icon: LayoutDashboard, badge: 0 },
+    { id: 'inbox', label: t('nav.inbox'), icon: InboxIcon, badge: openMail, badgeText: t('nav.importantMail', { count: openMail }), ...(mailMode === 'sample' && { note: t('nav.sampleNote') }) },
+    { id: 'money', label: t('nav.money'), icon: Wallet, badge: moneyBadge },
+    { id: 'reminders', label: t('nav.reminders'), icon: Bell, badge: openReminders, note: t('nav.sampleNote') },
+    { id: 'settings', label: t('nav.settings'), icon: SettingsIcon, badge: 0 },
   ]
   // Accounts is part of Money: the Money item stays lit there.
   const lit: View = view === 'accounts' ? 'money' : view
@@ -106,9 +115,14 @@ function Shell() {
                   <n.icon size={17} aria-hidden />
                   <span>
                     {n.label}
-                    {n.note && <small className="nav-note"> · {n.note}</small>}
+                    {n.note && <small className="nav-note"> {n.note}</small>}
                   </span>
-                  {n.badge > 0 && <em>{n.badge}</em>}
+                  {n.badge > 0 && (
+                    <>
+                      <em aria-hidden={n.badgeText !== undefined}>{n.badge}</em>
+                      {n.badgeText !== undefined && <span className="visually-hidden">{n.badgeText}</span>}
+                    </>
+                  )}
                 </button>
               ))}
             </div>
@@ -130,20 +144,12 @@ function Shell() {
             {/* While the core stops for the update, its going away is expected, not a problem. */}
             <div className="problem-slot">{appUpdate.card.kind !== 'installing' && <CoreProblem />}</div>
             <div className="view-slot" key={`${view}-${visit}`}>
-              {view === 'today' && (
-                <Today
-                  go={go}
-                  openEmail={(id) => {
-                    setEmailId(id)
-                    go('inbox')
-                  }}
-                />
-              )}
-              {view === 'inbox' && <Inbox selected={emailId} select={setEmailId} />}
+              {view === 'today' && <Today go={go} />}
+              {view === 'inbox' && <Inbox go={go} intent={intent} />}
               {view === 'money' && <Money go={go} intent={intent} />}
               {view === 'reminders' && <Reminders />}
               {view === 'accounts' && <Accounts go={go} intent={intent} />}
-              {view === 'settings' && <Settings intent={intent} />}
+              {view === 'settings' && <Settings go={go} intent={intent} />}
             </div>
           </main>
 
@@ -159,12 +165,26 @@ function Shell() {
   )
 }
 
-/** The palette with the commands that need the import flow (under ImportProvider) and the live accounts. */
+/** The palette with the commands that need the import flow (under ImportProvider), the live accounts and the mailboxes. */
 function AppPalette({ open, onOpenChange, context }: { open: boolean; onOpenChange: (open: boolean) => void; context: CommandContext }) {
   const importer = useImporter()
   const accounts = useLabelledAccounts(useAccounts().data)
   const items = accounts?.items
-  const full = useMemo<CommandContext>(() => ({ ...context, importer, ...(items && { accounts: items }) }), [context, importer, items])
+  const { client } = useCore()
+  const { mode } = useMailMode()
+  const mailboxes = useMailboxList()
+  const { mutate: syncNow } = useSyncNow()
+  const { t } = context
+  const mail = useMemo<CommandContext['mail']>(
+    () => ({
+      canAdd: client !== null,
+      hasMail: mode === 'live' || mode === 'sample',
+      mailboxes,
+      sync: () => syncNow(null, { onSuccess: () => showToast({ message: t('inbox.syncToast') }) }),
+    }),
+    [client, mode, mailboxes, syncNow, t],
+  )
+  const full = useMemo<CommandContext>(() => ({ ...context, importer, mail, ...(items && { accounts: items }) }), [context, importer, mail, items])
   return <CommandPalette open={open} onOpenChange={onOpenChange} context={full} />
 }
 

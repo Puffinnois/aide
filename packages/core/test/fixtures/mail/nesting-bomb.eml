@@ -1,0 +1,98 @@
+Message-ID: <nest@cabinet.example>
+Date: Thu, 10 Dec 2026 08:59:00 +0100
+From: Claire Exemple <Claire@Cabinet.Example>
+To: Camille Exemple <camille@atelier.example>
+Subject: Nesting bomb
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=n0
+
+--n0
+Content-Type: multipart/mixed; boundary=n1
+
+--n1
+Content-Type: multipart/mixed; boundary=n2
+
+--n2
+Content-Type: multipart/mixed; boundary=n3
+
+--n3
+Content-Type: multipart/mixed; boundary=n4
+
+--n4
+Content-Type: multipart/mixed; boundary=n5
+
+--n5
+Content-Type: multipart/mixed; boundary=n6
+
+--n6
+Content-Type: multipart/mixed; boundary=n7
+
+--n7
+Content-Type: multipart/mixed; boundary=n8
+
+--n8
+Content-Type: multipart/mixed; boundary=n9
+
+--n9
+Content-Type: multipart/mixed; boundary=n10
+
+--n10
+Content-Type: multipart/mixed; boundary=n11
+
+--n11
+Content-Type: multipart/mixed; boundary=n12
+
+--n12
+Content-Type: multipart/mixed; boundary=n13
+
+--n13
+Content-Type: multipart/mixed; boundary=n14
+
+--n14
+Content-Type: multipart/mixed; boundary=n15
+
+--n15
+Content-Type: multipart/mixed; boundary=n16
+
+--n16
+Content-Type: multipart/mixed; boundary=n17
+
+--n17
+Content-Type: multipart/mixed; boundary=n18
+
+--n18
+Content-Type: multipart/mixed; boundary=n19
+
+--n19
+Content-Type: multipart/mixed; boundary=n20
+
+--n20
+Content-Type: multipart/mixed; boundary=n21
+
+--n21
+Content-Type: multipart/mixed; boundary=n22
+
+--n22
+Content-Type: multipart/mixed; boundary=n23
+
+--n23
+Content-Type: multipart/mixed; boundary=n24
+
+--n24
+Content-Type: multipart/mixed; boundary=n25
+
+--n25
+Content-Type: multipart/mixed; boundary=n26
+
+--n26
+Content-Type: multipart/mixed; boundary=n27
+
+--n27
+Content-Type: multipart/mixed; boundary=n28
+
+--n28
+Content-Type: multipart/mixed; boundary=n29
+
+--n29
+
+Deep.
